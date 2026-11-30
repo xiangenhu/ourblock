@@ -284,7 +284,7 @@ function renderAuth() {
         <div class="brand cjk">优城美市<small>Our Block</small></div>
         <div class="auth-tag">${esc(titles[mode])}</div>
         <div class="err-slot"></div>
-        ${showGoogle ? `<button class="btn google" data-google>${GOOGLE_G}<span>${esc(t('Continue with Google'))}</span></button><div class="auth-divider"><span>${esc(t('or'))}</span></div>` : ''}
+        ${showGoogle ? `<div data-google-host aria-label="${esc(t('Continue with Google'))}"></div><div class="auth-divider"><span>${esc(t('or'))}</span></div>` : ''}
         ${forms[mode]}
       </div></div>`);
 
@@ -292,13 +292,16 @@ function renderAuth() {
 
     card.querySelector('[data-back]')?.addEventListener('click', () => go(''));
 
-    const gbtn = card.querySelector('[data-google]');
-    if (gbtn) gbtn.onclick = () => {
-      // Send the browser's real origin so the callback follows wherever the app is
-      // actually served (localhost, an HTTPS forward, a custom domain) — never a
-      // hardcoded host. The path stays relative; the server fixes the callback path.
-      window.location.href = `/api/auth/google/start?origin=${encodeURIComponent(location.origin)}`;
-    };
+    const googleHost = card.querySelector('[data-google-host]');
+    if (googleHost) {
+      const studioUrl = new URL('https://oauth.skoonline.org/sdk/v2.0.0-preview.1/studio.js');
+      import(/* @vite-ignore */ studioUrl.href).then(({ mountGoogleSignIn }) => {
+        if (!googleHost.isConnected) return;
+        mountGoogleSignIn(googleHost, {
+          signIn: () => window.location.assign(`/api/auth/google/start?origin=${encodeURIComponent(location.origin)}`)
+        });
+      }).catch(() => {});
+    }
 
     card.querySelectorAll('[data-sw]').forEach((a) => {
       a.onclick = async () => {
