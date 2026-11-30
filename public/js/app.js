@@ -294,7 +294,7 @@ function renderAuth() {
 
     const googleHost = card.querySelector('[data-google-host]');
     if (googleHost) {
-      const studioUrl = new URL('https://oauth.skoonline.org/sdk/v2.0.0-preview.1/studio.js');
+      const studioUrl = new URL('https://oauth.skoonline.org/sdk/v2.0.0-preview.2/studio.js');
       import(/* @vite-ignore */ studioUrl.href).then(({ mountGoogleSignIn }) => {
         if (!googleHost.isConnected) return;
         mountGoogleSignIn(googleHost, {
@@ -414,7 +414,6 @@ async function renderLanding() {
   wrap.appendChild(landingMap(realPosts, goodCol.querySelector('.land-grid'), careCol.querySelector('.land-grid')));
   wrap.appendChild(cols);
 
-  wrap.appendChild(h(`<footer class="land-foot">优城美市 · ${esc(t('Our Block — a place-based civic wellbeing app.'))}</footer>`));
   app.appendChild(wrap);
 }
 
