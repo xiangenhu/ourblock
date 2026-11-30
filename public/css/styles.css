@@ -386,7 +386,6 @@ a{color:inherit}
 .lbody p{font-size:12px;color:var(--ink-soft);line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .lmeta{font-size:10.5px;color:var(--ink-soft);margin-top:7px}
 .sample-tag{display:inline-block;font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;background:var(--green-tint);color:var(--green);border-radius:5px;padding:1px 5px}
-.land-foot{text-align:center;font-size:11.5px;color:var(--ink-soft);margin-top:40px;font-family:var(--display)}
 
 .share-view,.anon-post{max-width:560px;margin:0 auto;padding-top:6px}
 .share-view h1{font-family:var(--display);font-weight:800;font-size:26px;color:var(--ink);margin-top:6px}
@@ -682,3 +681,13 @@ a{color:inherit}
 .rank-name{flex:1;font-size:13.5px}
 .rank-pts{font-size:12.5px;color:var(--green)}
 @media(max-width:560px){.pulse-strip{grid-template-columns:1fr 1fr}}
+
+/* Reserve layout space for the centrally rendered footer, not its appearance. */
+@media(min-width:961px){
+  body:has(> #app > .app-shell){display:grid;grid-template-rows:minmax(0,1fr) auto}
+  #app:has(> .app-shell){min-height:0}
+  #app > .app-shell{height:100%}
+}
+@media(max-width:960px){
+  #app:has(> .pnav) + #studio-footer-host{margin-bottom:100px}
+}
