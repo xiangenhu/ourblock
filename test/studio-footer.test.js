@@ -38,3 +38,11 @@ test('gateway outage or wrong release leaves native app usable',async()=>{
   await bindFooter(f.doc,f.events,async()=>({...f.sdk,STUDIO_RELEASE:'wrong'}));
   assert.equal(f.host.dataset.studioMount,undefined);assert.equal(f.calls.length,0);
 });
+
+test('preview.3 is pinned consistently for U01 copyright and directory', () => {
+  assert.equal(STUDIO_RELEASE, '2.0.0-preview.3');
+  const source = ['public/index.html','public/js/app.js','public/js/studio-binding.js'].map(read).join('\n');
+  assert.doesNotMatch(source, /\/sdk\/v2\.0\.0-preview\.[12]\//);
+  assert.ok(source.includes('/sdk/v'+STUDIO_RELEASE+'/studio.css'));
+  assert.ok(source.includes('/sdk/v'+STUDIO_RELEASE+'/studio.js'));
+});
