@@ -1,6 +1,6 @@
 // Our Block adapter: native i18n owns the locale, gateway owns the complete footer.
-export const STUDIO_RELEASE = '2.0.0-preview.2';
-const loadStudio = () => import('https://oauth.skoonline.org/sdk/v2.0.0-preview.2/studio.js');
+export const STUDIO_RELEASE = '2.0.0-preview.3';
+const loadStudio = () => import('https://oauth.skoonline.org/sdk/v2.0.0-preview.3/studio.js');
 export async function bindFooter(doc, win, load = loadStudio) {
   const host = doc.getElementById('studio-footer-host');
   if (!host || host.dataset.studioMount) return;

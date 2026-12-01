@@ -294,7 +294,7 @@ function renderAuth() {
 
     const googleHost = card.querySelector('[data-google-host]');
     if (googleHost) {
-      const studioUrl = new URL('https://oauth.skoonline.org/sdk/v2.0.0-preview.2/studio.js');
+      const studioUrl = new URL('https://oauth.skoonline.org/sdk/v2.0.0-preview.3/studio.js');
       import(/* @vite-ignore */ studioUrl.href).then(({ mountGoogleSignIn }) => {
         if (!googleHost.isConnected) return;
         mountGoogleSignIn(googleHost, {
