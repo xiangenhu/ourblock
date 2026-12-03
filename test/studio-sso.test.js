@@ -190,8 +190,14 @@ test('real HTTP negative state/audience/cancellation and logout guards do not pr
  const autoTx=f.calls.filter(c=>c.url.endsWith('/start')).at(-1).body;assert.equal(autoTx.prompt,'none');
  const canceled=await f.request('/callback?state='+autoTx.state+'&error=login_required',{headers:{Cookie:f.cookies(automatic)}});
  assert.equal(canceled.headers.location,'/#/login');
+ assert.match((canceled.headers['set-cookie']||[]).join(';'),/ob_sso_attempt=;[^;]*[\s\S]*Expires=Thu, 01 Jan 1970/, 'a validated anonymous callback ends only the pending attempt');
  const guarded=await f.request('/automatic',{headers:{Cookie:'ob_sso_signedout=1','Sec-Fetch-Dest':'document','Sec-Fetch-Mode':'navigate'}});
  assert.equal(guarded.headers.location,'/#/login');assert.equal(f.calls.filter(c=>c.url.endsWith('/start')).length,2);
+ const guardedReturn=guarded.headers['set-cookie'].find(c=>c.startsWith('ob_sso_return='));assert(guardedReturn,'manual fallback retains requested destination');
+ const fresh=await f.request('/automatic?returnTo='+encodeURIComponent('/#/impact?view=history'),{headers:{'Sec-Fetch-Dest':'document','Sec-Fetch-Mode':'navigate'}});
+ assert.equal(fresh.status,302);assert.equal(f.calls.filter(c=>c.url.endsWith('/start')).length,3,'a fresh navigation can reuse a newly authenticated central session');
+ const pending=await f.request('/automatic',{headers:{Cookie:f.cookies(fresh),'Sec-Fetch-Dest':'document','Sec-Fetch-Mode':'navigate'}});
+ assert.equal(pending.headers.location,'/#/login');assert.equal(f.calls.filter(c=>c.url.endsWith('/start')).length,3,'pending attempt remains guarded');
  const framed=await f.request('/automatic',{headers:{'Sec-Fetch-Dest':'iframe','Sec-Fetch-Mode':'navigate'}});assert.equal(framed.status,400);
  const unsafe=await f.request('/start?returnTo='+encodeURIComponent('//evil.example'));assert.equal(unsafe.status,400);
 });
