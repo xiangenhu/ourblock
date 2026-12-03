@@ -23,7 +23,8 @@ studioRouter.get('/studio/ai/settings',wrap(async(req,res)=>{
 studioRouter.post('/studio/ai/link',wrap(async(req,res)=>{
   if(!config.sko.enabled)return res.status(503).json({error:'Our Block gateway registration is not configured yet.'});
   if(!req.studioSession)return res.json({loginUrl:'/api/auth/google/start'});
-  res.json({handoff:await service.handoff(req.user,req.studioSession)});
+  try { res.json({handoff:await service.handoff(req.user,req.studioSession)}); }
+  catch(error) { if(error.code==='AI_LOGIN_REQUIRED') return res.json({loginUrl:'/api/auth/google/start'}); throw error; }
 }));
 studioRouter.put('/studio/ai/selection',modern,wrap(async(req,res)=>res.json(await service.select(service.principal(req.user),req.body.connection,req.body.capability))));
 studioRouter.post('/studio/ai/disconnect',modern,wrap(async(req,res)=>{await service.disconnect(service.principal(req.user));res.json({ok:true});}));
@@ -59,7 +60,7 @@ export async function finishStudioLogin(req,res,upsertUser){
     const tx=await service.consume('login',req.query.state,nonce,nonce);
     const result=await service.proxy('/services/oauth/token',{body:{code:req.query.code,redirect_uri:service.callback('login'),code_verifier:tx.verifier}});
     const u=result.user;
-    if(u?.provider!=='google'||typeof u.sub!=='string'||!u.sub.trim()||u.sub.length>512||typeof u.email!=='string'||u.emailVerified!==true||!result.sso_receipt)throw Error('Verified Google identity is required');
+    if(u?.provider!=='google'||typeof u.sub!=='string'||!u.sub.trim()||u.sub.length>512||typeof u.email!=='string'||!u.email.trim()||u.email.length>320||u.emailVerified!==true||!result.sso_receipt)throw Error('Verified Google identity is required');
     const email=u.email.trim().toLowerCase();
     if(tx.extra.expectedEmail&&tx.extra.expectedEmail.toLowerCase()!==email)throw Error('Use the same Our Block account');
     const found=await users.findByEmail(email);
@@ -76,3 +77,9 @@ export async function finishStudioLogin(req,res,upsertUser){
     res.redirect('/#/near');
   }catch{res.redirect('/#/login?error=oauth');}
 }
+
+studioRouter.use((error,req,res,next)=>{
+  if(res.headersSent)return next(error);
+  const status=Number.isInteger(error.status)&&error.status>=400&&error.status<600?error.status:503;
+  res.status(status).json({error:'Account settings could not complete. Sign in again or retry your connection setup.'});
+});

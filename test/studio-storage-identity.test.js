@@ -70,7 +70,7 @@ test('verified Google callback preserves existing ID/role/points and issues an o
  await f.run();assert.equal(f.res.destination,'/#/login?error=oauth');assert.equal(f.counts().issued,1);
 });
 test('unverified, wrong-provider and missing Google subject responses never upsert accounts',async()=>{
- for(const change of [{emailVerified:false},{provider:'github'},{sub:''}]){
+ for(const change of [{emailVerified:false},{provider:'github'},{sub:''},{email:''}]){
   const f=callbackFixture({provider:'google',sub:'subject',email:'Owner@Example.org',emailVerified:true,...change});
   await f.run();assert.equal(f.counts().upserts,0);assert.equal(f.counts().issued,0);assert.equal(f.res.destination,'/#/login?error=oauth');
  }
