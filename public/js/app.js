@@ -1,3 +1,4 @@
+import { bindAccountLauncher } from './studio-account.js';
 import { bindGoogleSignIn } from './studio-login.js';
 import { api } from './api.js';
 import { h, esc, timeAgo, dist, toast, ICONS } from './ui.js';
@@ -173,6 +174,7 @@ function themeToggle(cls = '') {
   return btn;
 }
 
+let activeAccountBindings = [];
 let activeGoogleBinding;
 function routeFromHash() {
   activeGoogleBinding?.destroy();
@@ -865,6 +867,8 @@ function render() {
 }
 
 function renderShell(centerNode) {
+  activeAccountBindings.forEach(binding => binding.destroy());
+  activeAccountBindings = [];
   const u = state.user;
   app.innerHTML = '';
   const shell = h(`<div class="app-shell"></div>`);
@@ -889,7 +893,9 @@ function renderShell(centerNode) {
     item.onclick = () => go(n.key);
     navSlot.appendChild(item);
   });
-  rail.querySelector('.rail-foot').append(langSwitcher(), themeToggle());
+  const accountHost = h('<span class="studio-account-host"></span>');
+  rail.querySelector('.rail-foot').append(accountHost, langSwitcher(), themeToggle());
+  activeAccountBindings.push(bindAccountLauncher(accountHost, { t, request: () => api.get('/api/auth/settings') }));
   rail.querySelector('.signout').onclick = signOut;
   rail.querySelector('.me').onclick = openAccount;
   rail.querySelector('.me').style.cursor = 'pointer';
@@ -913,7 +919,9 @@ function mobileTop() {
   const right = h(`<div class="mobile-top-right"></div>`);
   const out = h(`<button class="signout" style="width:auto;padding:7px 12px;background:var(--card);color:var(--ink-soft);border-color:var(--line)">${esc(t('Sign out'))}</button>`);
   out.onclick = signOut;
-  right.append(langSwitcher('compact'), themeToggle('compact'), out);
+  const accountHost = h('<span class="studio-account-host"></span>');
+  right.append(accountHost, langSwitcher('compact'), themeToggle('compact'), out);
+  activeAccountBindings.push(bindAccountLauncher(accountHost, { t, request: () => api.get('/api/auth/settings') }));
   bar.appendChild(right);
   return bar;
 }
@@ -936,6 +944,8 @@ function fab() {
 }
 
 async function signOut() {
+  activeAccountBindings.forEach(binding => binding.destroy());
+  activeAccountBindings = [];
   await api.post('/api/auth/logout').catch(() => {});
   api.clearToken();
   state.user = null;
