@@ -80,3 +80,8 @@ logout across the live pilot, mobile, account switching and the complete negativ
 matrix. Pre-migration opaque/JWT email sessions retain their U02 contract and do
 not acquire central revocation retroactively; normal SSO sessions use the bound
 contract. Legacy cutover and full fleet acceptance remain separate gates.
+
+
+### Anonymous recovery and renewed central sessions (2026-12-04)
+
+A validated `prompt=none` callback with `login_required` completes the pending automatic attempt and clears only its short-lived guard. The manual login landing cannot initiate another automatic check, even if guard cookies are unavailable. A later fresh application entry can recognize a session renewed elsewhere. Explicit application sign-out suppression remains in force. Our Block also remembers a safe requested hash destination before choosing manual fallback. Added regression checks failed before the fix and pass after it; live cross-domain reentry verification remains pending deployment.

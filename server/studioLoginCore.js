@@ -12,6 +12,7 @@ async function startStudioLogin(req,res,next,{automatic=false,method='google'}={
     const requested=req.query.returnTo;
     const returnPath=requested===undefined?(rememberedStudioDestination(service,req.cookies?.[SSO_RETURN_COOKIE])||'/#/near'):studioReturnPath(requested);
     if(!returnPath)return res.status(400).send('Invalid application destination.');
+    res.cookie(SSO_RETURN_COOKIE,rememberStudioDestination(service,returnPath),{...studioCookieOptions,path:'/api/auth',maxAge:1800000});
     if(automatic){
       if(req.get('Sec-Fetch-Dest')!=='document'||req.get('Sec-Fetch-Mode')!=='navigate')return res.status(400).send('Open Our Block in its own tab to sign in.');
       if(req.cookies?.[SSO_SUPPRESS_COOKIE]||req.cookies?.[SSO_ATTEMPT_COOKIE])return res.redirect('/#/login');
@@ -19,7 +20,6 @@ async function startStudioLogin(req,res,next,{automatic=false,method='google'}={
       const current=req.cookies?.[STUDIO_COOKIE];
       if(current&&/^[A-Za-z0-9_-]{43}$/.test(current)&&await resolveStudioSession(service.hash(current)))return res.redirect(returnPath);
     }
-    res.cookie(SSO_RETURN_COOKIE,rememberStudioDestination(service,returnPath),{...studioCookieOptions,path:'/api/auth',maxAge:1800000});
     const nonce=randomBytes(32).toString('hex');
     res.cookie(nonceCookie,nonce,{...studioCookieOptions,maxAge:600000});
     const tx=await service.begin('login',nonce,nonce,{returnPath,automatic});
@@ -38,7 +38,10 @@ async function finishStudioLogin(req,res,upsertUser){
     const tx=await service.consume('login',req.query.state,nonce,nonce);
     res.clearCookie(nonceCookie,studioCookieOptions);
     if(req.query.error){
-      if(tx.extra.automatic&&req.query.error==='login_required'&&!req.query.code)return res.redirect('/#/login');
+      if(tx.extra.automatic&&req.query.error==='login_required'&&!req.query.code){
+        res.clearCookie(SSO_ATTEMPT_COOKIE,studioCookieOptions);
+        return res.redirect('/#/login');
+      }
       throw Error('Authentication did not complete');
     }
     if(typeof req.query.code!=='string'||!req.query.code||req.query.code.length>256)throw Error('Invalid response');
