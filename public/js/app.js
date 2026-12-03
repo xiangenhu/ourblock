@@ -895,7 +895,7 @@ function renderShell(centerNode) {
   });
   const accountHost = h('<span class="studio-account-host"></span>');
   rail.querySelector('.rail-foot').append(accountHost, langSwitcher(), themeToggle());
-  activeAccountBindings.push(bindAccountLauncher(accountHost, { t, request: () => api.get('/api/auth/settings') }));
+  activeAccountBindings.push(bindAccountLauncher(accountHost, { t, api }));
   rail.querySelector('.signout').onclick = signOut;
   rail.querySelector('.me').onclick = openAccount;
   rail.querySelector('.me').style.cursor = 'pointer';
@@ -921,7 +921,7 @@ function mobileTop() {
   out.onclick = signOut;
   const accountHost = h('<span class="studio-account-host"></span>');
   right.append(accountHost, langSwitcher('compact'), themeToggle('compact'), out);
-  activeAccountBindings.push(bindAccountLauncher(accountHost, { t, request: () => api.get('/api/auth/settings') }));
+  activeAccountBindings.push(bindAccountLauncher(accountHost, { t, api }));
   bar.appendChild(right);
   return bar;
 }
@@ -944,9 +944,9 @@ function fab() {
 }
 
 async function signOut() {
+  try { await api.post('/api/auth/logout'); } catch(error) { toast(error.message || 'Sign-out failed. Please retry.', 'bad'); return; }
   activeAccountBindings.forEach(binding => binding.destroy());
   activeAccountBindings = [];
-  await api.post('/api/auth/logout').catch(() => {});
   api.clearToken();
   state.user = null;
   location.hash = '';

@@ -1,8 +1,10 @@
+import { studioConfig } from './studioConfig.js';
+import { sessionSigningKey } from './sessionSigning.js';
 import jwt from 'jsonwebtoken';
 import config from './config.js';
 import { users } from './store/repo.js';
 
-const SECRET = process.env.JWT_SECRET || 'ourblock-dev-secret-change-me';
+const SECRET = sessionSigningKey(process.env.JWT_SECRET, studioConfig);
 const MAX_AGE = 1000 * 60 * 60 * 24 * 30; // 30 days
 
 export function sign(user) {

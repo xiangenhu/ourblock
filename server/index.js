@@ -1,4 +1,7 @@
 import './env.js'; // MUST be first — loads .env before config is read
+import { attachStudioSession } from './studioSessions.js';
+import { studioRouter } from './studioRoutes.js';
+import { withAIContext } from './studioService.js';
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import path from 'path';
@@ -26,6 +29,9 @@ app.set('trust proxy', true); // Cloud Run sits behind a proxy — needed for re
 app.use(express.json({ limit: '2mb' }));
 app.use(cookieParser());
 app.use(attachUser);
+app.use(attachStudioSession);
+app.use(withAIContext);
+app.use('/api', studioRouter);
 
 // API
 app.use('/api/auth', authRoutes);

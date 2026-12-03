@@ -1,3 +1,4 @@
+import { personalCompletion } from '../studioService.js';
 /**
  * llm/gateway.js — the ONE chokepoint for every LLM call (see _shared/llm-gateway.md).
  *
@@ -133,9 +134,16 @@ const SHAPES = { openai: callOpenAIShape, anthropic: callAnthropicShape, gemini:
  * support it for a JSON object (callers still parse defensively).
  */
 export async function callLLM({ system, user, image, lang, userId, feature = 'general', maxTokens = 1024, model, json = false } = {}) {
+  const sys = [system, langDirective(lang)].filter(Boolean).join('\n');
+  // Personal text choices apply to text requests. Photo descriptions retain the
+  // existing app-provided vision path; image bytes are never sent as text.
+  const personal = await personalCompletion({system:sys,user,image,maxTokens});
+  if (personal) {
+    record({userId,feature,vendor:personal.provider,model:personal.model,usage:personal.usage}).catch(()=>{});
+    return personal.text;
+  }
   const v = config.requireLlm();
   const chosenModel = model || v.model;
-  const sys = [system, langDirective(lang)].filter(Boolean).join('\n'); // language enforced centrally
 
   const shapeFn = SHAPES[v.shape];
   if (!shapeFn) throw new Error(`[llm] no request shape "${v.shape}" for vendor ${config.llm.vendor}`);

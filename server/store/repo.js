@@ -52,9 +52,9 @@ export const users = {
       home: u.home ?? null,               // { lat, lng, name } — the "home / places I care about"
       createdAt: nowIso(),
     };
-    await store.set(`db/users/${id}.json`, doc);
-    await store.mutate(EMAIL_INDEX, {}, (idx) => ({ ...idx, [email]: id }));
-    return doc;
+    const index = await store.mutate(EMAIL_INDEX, {}, idx => idx[email] ? idx : { ...idx, [email]: id });
+    const canonicalId = index[email];
+    return store.mutate(`db/users/${canonicalId}.json`, { ...doc, id: canonicalId }, current => current);
   },
 
   async getById(id) {

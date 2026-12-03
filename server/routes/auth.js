@@ -1,3 +1,6 @@
+import { studioConfig } from '../studioConfig.js';
+import { startStudioLogin, finishStudioLogin } from '../studioRoutes.js';
+import { revokeStudioSession } from '../studioSessions.js';
 import { createAccountSettings } from '../accountSettings.js';
 /**
  * routes/auth.js — authentication, delegated to the OAuth/SMTP gateway.
@@ -346,10 +349,13 @@ function callbackUrl(req) {
   return `${proto}://${reqHost}${CALLBACK_PATH}`;
 }
 
-router.get('/google/start', (req, res) => {
+router.get('/google/start', (req, res, next) => {
+  if (studioConfig.sko.enabled) return startStudioLogin(req,res,next);
   if (!oauthGateway.enabled) return res.redirect('/#/login?error=oauth_disabled');
   res.redirect(oauthGateway.googleLoginUrl(callbackUrl(req)));
 });
+
+router.get('/oauth/callback',(req,res)=>finishStudioLogin(req,res,upsertUser));
 
 router.get('/google/callback', async (req, res) => {
   const token = req.query.token;
@@ -382,7 +388,8 @@ router.get('/settings', requireAuth, createAccountSettings({
 }));
 
 /* ─────────────────────────── session / profile ────────────────────────── */
-router.post('/logout', async (req, res) => {
+router.post('/logout', async (req, res, next) => {
+  try { await revokeStudioSession(req,res); } catch(error) { return next(error); }
   if (req.userId) {
     const user = await users.getById(req.userId);
     if (user) events.loggedOut(user);

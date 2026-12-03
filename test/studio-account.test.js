@@ -40,33 +40,63 @@ test('missing app AI configuration is reported truthfully without selectable mod
   assert.deepEqual(res.body.appModels.models, []); assert.equal(res.body.appModels.current, null);
   assert.match(res.body.appModels.message, /Personal AI connections are not configured/);
 });
-test('common launcher loads authenticated account and real model metadata only when used', async () => {
-  let options, reads = 0, destroyed = 0;
+test('common capability panel loads live backend metadata without reading credentials', async () => {
+  let options, reads = [], destroyed = 0;
+  const api = {get:async path=>{
+    reads.push(path);
+    if(path==='/api/studio/config')return {enabled:true,origin:'https://oauth.skoonline.org'};
+    if(path==='/api/auth/settings')return {account:{name:'Owner',email:'owner@example.org',role:'resident',isAdmin:true}};
+    return {configured:true,linked:false,providers:[]};
+  },post:async()=>({}),put:async()=>({})};
   const host = {isConnected:true};
-  const binding = bindAccountLauncher(host, { request: async () => {
-    reads++; return {account:{name:'Owner',email:'owner@example.org',role:'resident',isAdmin:true},appModels:{models:[],current:null},personalAI:{configured:false,linked:false,providers:[]}};
-  }, load: async () => ({ mountAccountLauncher(h, opts) { assert.equal(h, host); options = opts; return {destroy(){destroyed++;}}; } }) });
-  await flush(); assert.equal(reads, 0); assert.equal(options.showOverallSetup, false);
-  assert.equal(options.capacityOnly, true);
-  assert.equal(options.appModels, undefined);
-  assert.equal(options.genai.connect, undefined);
-  assert.match((await options.account.load()).message, /Owner.*owner@example.org.*Admin/);
-  assert.deepEqual(await options.genai.load(), {configured:false,linked:false,providers:[]});
-  binding.destroy(); binding.destroy(); assert.equal(destroyed, 1);
+  const binding=bindAccountLauncher(host,{api,win:{},load:async()=>({
+    openGenAISetup(){},
+    mountAccountLauncher(h,opts){assert.equal(h,host);options=opts;return {destroy(){destroyed++;}};}
+  })});
+  await flush();assert.deepEqual(reads,['/api/studio/config']);
+  assert.equal(options.capacityOnly,true);assert.equal(options.appModels,undefined);
+  assert.match((await options.account.load()).message,/Owner.*owner@example.org.*Admin/);
+  assert.deepEqual(await options.genai.load(),{configured:true,linked:false,providers:[]});
+  binding.destroy();binding.destroy();assert.equal(destroyed,1);
 });
-test('leaving the workspace cancels a pending SDK import', async () => {
-  let resolve, mounts = 0;
-  const binding = bindAccountLauncher({isConnected:true}, {load:()=>new Promise(r=>resolve=r)});
-  binding.destroy(); resolve({mountAccountLauncher(){mounts++;}}); await flush();
-  assert.equal(mounts, 0);
+test('legacy session connects through allowlisted Google login before AI setup',async()=>{
+  let options, destination;
+  const binding=bindAccountLauncher({isConnected:true},{win:{location:{assign:url=>destination=url}},
+    api:{get:async()=>({enabled:true,origin:'https://oauth.skoonline.org'}),post:async()=>({loginUrl:'/api/auth/google/start'})},
+    load:async()=>({mountAccountLauncher(h,opts){options=opts;return {destroy(){}};},openGenAISetup(){throw Error('must not launch AI setup before modern login');}})
+  });
+  await flush();await options.genai.connect();assert.equal(destination,'/api/auth/google/start');binding.destroy();
 });
-test('SDK failure leaves an explicit retry control; retry mounts the real shared dialog', async () => {
-  let attempts = 0, mounted = 0, retry;
-  const host = {isConnected:true, ownerDocument:{createElement(){return {}; }}, replaceChildren(node){retry=node;}};
-  const binding = bindAccountLauncher(host,{request:async()=>({}),load:async()=>{
-    if (++attempts === 1) throw Error('offline');
-    return {mountAccountLauncher(){mounted++;return {destroy(){}};}};
+test('new session uses central secure setup handoff and real selection/disconnect endpoints',async()=>{
+  let options, opened;const calls=[],handoff={action:'https://oauth.skoonline.org/genai/services/sso/consume',ticket:'test-ticket'};
+  const api={get:async()=>({enabled:true,origin:'https://oauth.skoonline.org'}),post:async(path,body)=>{calls.push({path,body});return {handoff};},put:async(path,body)=>{calls.push({path,body});return {ok:true};}};
+  const binding=bindAccountLauncher({isConnected:true},{api,win:{},load:async()=>({
+    mountAccountLauncher(h,opts){options=opts;return {destroy(){}};},openGenAISetup:async args=>opened=args
+  })});
+  await flush();await options.genai.connect();assert.equal(opened.handoff,handoff);
+  assert.equal(opened.gatewayOrigin,'https://oauth.skoonline.org');
+  await options.genai.select('chosen','text');await options.genai.disconnect();
+  assert.deepEqual(calls.map(c=>c.path),['/api/studio/ai/link','/api/studio/ai/selection','/api/studio/ai/disconnect']);
+  assert.deepEqual(calls[1].body,{connection:'chosen',capability:'text'});binding.destroy();
+});
+test('leaving workspace cancels late SDK load and late sign-in navigation',async()=>{
+  let resolve,mounts=0;
+  const pending=bindAccountLauncher({isConnected:true},{api:{get:async()=>({enabled:true})},win:{},load:()=>new Promise(r=>resolve=r)});
+  pending.destroy();resolve({mountAccountLauncher(){mounts++;},openGenAISetup(){}});await flush();assert.equal(mounts,0);
+  let options,finish,navigations=0;
+  const binding=bindAccountLauncher({isConnected:true},{win:{location:{assign(){navigations++;}}},
+    api:{get:async()=>({enabled:true,origin:'https://oauth.skoonline.org'}),post:()=>new Promise(r=>finish=r)},
+    load:async()=>({mountAccountLauncher(h,o){options=o;return {destroy(){}};},openGenAISetup(){}})
+  });
+  await flush();const connecting=options.genai.connect();binding.destroy();finish({loginUrl:'/api/auth/google/start'});await connecting;
+  assert.equal(navigations,0);
+});
+test('SDK failure offers explicit retry and then mounts the common dialog',async()=>{
+  let attempts=0,mounted=0,retry;
+  const host={isConnected:true,ownerDocument:{createElement(){return {};}},replaceChildren(node){retry=node;}};
+  const binding=bindAccountLauncher(host,{api:{get:async()=>({enabled:false})},win:{},load:async()=>{
+    if(++attempts===1)throw Error('offline');return {mountAccountLauncher(){mounted++;return {destroy(){}};},openGenAISetup(){}};
   }});
-  await flush(); assert.equal(retry.textContent, 'Profile & AI — Retry');
-  retry.onclick(); await flush(); assert.equal(mounted,1); binding.destroy();
+  await flush();assert.equal(retry.textContent,'Profile & AI — Retry');
+  retry.onclick();await flush();assert.equal(mounted,1);binding.destroy();
 });
