@@ -381,8 +381,11 @@ async function renderLanding() {
 
   const hero = h(`
     <section class="hero">
-      <h1>${esc(t('Your block, in good hands — together.'))}</h1>
-      <p>${esc(t("Notice the good on your street, and flag what needs care — then act. Here's what neighbours nearby are noticing right now."))}</p>
+      <div class="agency-eyebrow">${esc(t('Human agency in the AI era'))}</div>
+      <h1>${esc(t('My campus. My voice. Our future.'))}</h1>
+      <h2 class="agency-motto">${esc(t('Explore · Empower · Enact'))}</h2>
+      <p>${esc(t('Your campus, your neighbourhood: notice what matters, bring people together, and turn shared ideas into real change.'))}</p>
+      <p class="agency-promise">${esc(t('AI expands possibilities. We choose the direction and take responsibility.'))}</p>
       <div class="hero-cta">
         <button class="btn primary" data-share>✦ ${esc(t('Share something good'))}</button>
         <button class="btn ghost" data-login>△ ${esc(t('Log in to flag care'))}</button>
@@ -392,6 +395,7 @@ async function renderLanding() {
   hero.querySelector('[data-share]').onclick = () => go('share');
   hero.querySelector('[data-login]').onclick = () => go('login');
   wrap.appendChild(hero);
+  wrap.appendChild(agencyPrinciples());
 
   // Fetch a wide pool of real public posts and let the map's radius filter narrow it
   // client-side as the visitor pans/zooms.
@@ -414,6 +418,22 @@ async function renderLanding() {
   wrap.appendChild(cols);
 
   app.appendChild(wrap);
+}
+
+// Keep agency tied to existing actions, rather than suggesting AI makes decisions for us.
+function agencyPrinciples() {
+  const principles = [
+    ['Explore', 'Notice what matters.', 'Look closely at your campus or neighbourhood. Capture what is good and what needs care; bring your own questions and evidence.'],
+    ['Empower', 'Find your voice. Build our capacity.', 'Share your perspective, listen to others, and rally people who care. Use AI suggestions to inform your judgment.'],
+    ['Enact', 'Make change. See it through.', 'Choose a responsible next step: help where you can, act together, or prepare a report. Follow progress and check what changed.'],
+  ];
+  return h(`<section class="agency-principles" aria-labelledby="agency-principles-title">
+    <h2 id="agency-principles-title">${esc(t('Your voice starts change. Our actions shape the future.'))}</h2>
+    <ol class="agency-grid">${principles.map(([name, title, body]) => `
+      <li class="agency-card"><span class="agency-step">${esc(t(name))}</span>
+        <h3>${esc(t(title))}</h3><p>${esc(t(body))}</p></li>`).join('')}</ol>
+    <p class="agency-definition">${esc(t('Human agency means choosing what matters, making informed decisions, acting with others, and reflecting on the consequences. AI can support each step; the purpose and responsibility remain ours.'))}</p>
+  </section>`);
 }
 
 function landingCard(p) {
@@ -1084,6 +1104,13 @@ function feedView() {
   const isNear = state.view === 'near';
   const meta = STREAM_META[state.stream];
   const wrap = h(`<div></div>`);
+
+  if (isNear) wrap.appendChild(h(`<section class="agency-banner">
+    <div class="agency-eyebrow">${esc(t('Human agency in the AI era'))}</div>
+    <h2>${esc(t('My campus. My voice. Our future.'))}</h2>
+    <strong class="agency-motto">${esc(t('Explore · Empower · Enact'))}</strong>
+    <p>${esc(t('AI expands possibilities. We choose the direction and take responsibility.'))}</p>
+  </section>`));
 
   // location bar (mobile-friendly, mirrors the desktop "loc" chip)
   wrap.appendChild(h(`

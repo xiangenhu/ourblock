@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Our Block · 120-second teaser</title>
-<meta name="description" content="A two-minute cinematic tour of Our Block — notice the good, flag what needs care, act at the lowest viable rung.">
+<meta name="description" content="My campus. My voice. Our future. Explore, Empower, Enact. A two-minute tour of human agency in the AI era with Our Block.">
 <meta name="theme-color" content="#0b110e">
 <style>
   :root{
@@ -120,6 +120,7 @@
     .bar>i{transition:none}
   }
 </style>
+<link rel="stylesheet" href="/css/document-i18n.css">
 </head>
 <body>
 
@@ -128,9 +129,9 @@
     <!-- 1 · hook -->
     <section class="scene" data-dur="8">
       <div class="inner">
-        <div class="eyebrow anim">优城美市 · Our Block</div>
-        <h1 class="anim d1"><span class="cjk">你的街区</span>Your block, in good hands.</h1>
-        <p class="lead anim d2">Together.</p>
+        <div class="eyebrow anim">Our Block</div>
+        <h1 class="anim d1">My campus. My voice. Our future.</h1>
+        <p class="lead anim d2">Human agency in the AI era.</p>
       </div>
     </section>
 
@@ -241,17 +242,17 @@
     <!-- 10 · impact -->
     <section class="scene" data-dur="10">
       <div class="inner">
-        <div class="eyebrow anim">The point of it</div>
-        <h2 class="anim d1">Turning <span class="accent">noticing</span> into agency —<br>one block at a time.</h2>
-        <p class="lead anim d2">Because every observation keeps a viable next step, noticing becomes doing instead of frustration — for residents, neighbourhoods and cities alike.</p>
+        <div class="eyebrow anim">Human agency in the AI era</div>
+        <h2 class="anim d1">Explore · <span class="accent">Empower</span> · Enact</h2>
+        <p class="lead anim d2">Notice what matters. Find your voice and build our capacity. Act together and check what changed — on campus and in your neighbourhood.</p>
       </div>
     </section>
 
     <!-- 11 · brand close -->
     <section class="scene" data-dur="6">
       <div class="inner">
-        <h1 class="anim"><span class="cjk">优城美市</span>Our Block</h1>
-        <p class="lead anim d1">Your block, in good hands — together.</p>
+        <h1 class="anim">Our Block</h1>
+        <p class="lead anim d1">AI expands possibilities. We choose the direction and take responsibility.</p>
       </div>
     </section>
 
@@ -260,9 +261,9 @@
   <!-- replay overlay -->
   <div class="over" id="over">
     <div class="box">
-      <div class="eyebrow">优城美市 · Our Block</div>
-      <h2>That's the loop.</h2>
-      <p>Notice the good, flag what needs care, and act at the lowest viable rung.</p>
+      <div class="eyebrow">Our Block</div>
+      <h2>Explore · Empower · Enact</h2>
+      <p>Your voice starts change. Our actions shape the future.</p>
       <div class="acts">
         <button class="btn primary" id="replay">↻ Replay</button>
         <a class="btn ghost" href="/factsheet.html">Read the fact sheet</a>
@@ -383,6 +384,7 @@
   document.getElementById('replay').addEventListener('click', function(){ seekScene(0); });
 
   document.addEventListener('keydown', function(e){
+    if (e.target.closest('select, input, textarea, button, a')) return;
     if (e.code === 'Space'){ e.preventDefault(); setPlaying(!playing); }
     else if (e.code === 'ArrowRight'){ e.preventDefault(); seekScene(Math.min(scenes.length - 1, idx + 1)); }
     else if (e.code === 'ArrowLeft'){ e.preventDefault(); seekScene(Math.max(0, idx - 1)); }
@@ -393,5 +395,6 @@
   setPlaying(true);
 })();
 </script>
+<script type="module" src="/js/document-i18n.js"></script>
 </body>
 </html>
