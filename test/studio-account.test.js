@@ -44,12 +44,14 @@ test('common launcher loads authenticated account and real model metadata only w
   let options, reads = 0, destroyed = 0;
   const host = {isConnected:true};
   const binding = bindAccountLauncher(host, { request: async () => {
-    reads++; return {account:{name:'Owner',email:'owner@example.org',role:'resident',isAdmin:true},appModels:{models:[],current:null}};
+    reads++; return {account:{name:'Owner',email:'owner@example.org',role:'resident',isAdmin:true},appModels:{models:[],current:null},personalAI:{configured:false,linked:false,providers:[]}};
   }, load: async () => ({ mountAccountLauncher(h, opts) { assert.equal(h, host); options = opts; return {destroy(){destroyed++;}}; } }) });
   await flush(); assert.equal(reads, 0); assert.equal(options.showOverallSetup, false);
-  assert.equal(options.genai, undefined);
+  assert.equal(options.capacityOnly, true);
+  assert.equal(options.appModels, undefined);
+  assert.equal(options.genai.connect, undefined);
   assert.match((await options.account.load()).message, /Owner.*owner@example.org.*Admin/);
-  assert.deepEqual(await options.appModels.load(), {models:[],current:null});
+  assert.deepEqual(await options.genai.load(), {configured:false,linked:false,providers:[]});
   binding.destroy(); binding.destroy(); assert.equal(destroyed, 1);
 });
 test('leaving the workspace cancels a pending SDK import', async () => {
