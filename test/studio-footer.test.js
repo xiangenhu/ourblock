@@ -8,10 +8,10 @@ test('one persistent host, no legacy footer or old SDK, matched releases', () =>
   assert.equal(html.split('id="studio-footer-host"').length,2);
   assert.match(html, /id="app"[^]*id="studio-footer-host"/);
   assert.ok(html.includes('/sdk/studio.css'));
-  assert.ok(app.includes('/sdk/studio.js'));
+  assert.ok(read('public/js/studio-login.js').includes('/sdk/studio.js'));
   assert.doesNotMatch(html+app, /preview\.1/);
   assert.doesNotMatch(app+css, /land-foot/);
-  assert.match(app,/\/api\/auth\/google\/start\?origin=/);
+  assert.match(read('public/js/studio-login.js'),/\/api\/auth\/google\/start\?origin=/);
   assert.match(css,/#app:has\(> \.pnav\) \+ #studio-footer-host\{margin-bottom:100px\}/);
 });
 function fixture() {

@@ -1,3 +1,4 @@
+import { bindGoogleSignIn } from './studio-login.js';
 import { api } from './api.js';
 import { h, esc, timeAgo, dist, toast, ICONS } from './ui.js';
 import { exifGps, haversine } from './exif.js';
@@ -172,7 +173,10 @@ function themeToggle(cls = '') {
   return btn;
 }
 
+let activeGoogleBinding;
 function routeFromHash() {
+  activeGoogleBinding?.destroy();
+  activeGoogleBinding = null;
   const hash = location.hash.replace(/^#\/?/, '');
   const [seg, id] = hash.split('/');
 
@@ -214,7 +218,6 @@ function verifyPhotoGeo(draft, statusEl, onChange) {
 }
 
 /* ------------------------------------------------------------------- auth */
-const GOOGLE_G = '<svg width="17" height="17" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.6 30.2 0 24 0 14.6 0 6.4 5.4 2.5 13.2l7.8 6.1C12.2 13.4 17.6 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.2-.4-4.7H24v9h12.4c-.5 2.9-2.1 5.4-4.6 7l7.1 5.5c4.2-3.9 6.6-9.6 6.6-16.8z"/><path fill="#FBBC05" d="M10.3 19.3c-.5 1.4-.8 2.9-.8 4.5s.3 3.1.8 4.5l-7.8 6.1C.9 31 0 27.6 0 24s.9-7 2.5-10.6l7.8 5.9z"/><path fill="#34A853" d="M24 48c6.2 0 11.4-2 15.2-5.5l-7.1-5.5c-2 1.3-4.6 2.1-8.1 2.1-6.4 0-11.8-3.9-13.7-9.4l-7.8 6.1C6.4 42.6 14.6 48 24 48z"/></svg>';
 
 function renderAuth() {
   let mode = 'login';           // login | register | verify | forgot | reset
@@ -226,6 +229,8 @@ function renderAuth() {
   };
 
   const mount = () => {
+    activeGoogleBinding?.destroy();
+    activeGoogleBinding = null;
     app.innerHTML = '';
     const showGoogle = state.config.googleEnabled && (mode === 'login' || mode === 'register');
 
@@ -293,15 +298,7 @@ function renderAuth() {
     card.querySelector('[data-back]')?.addEventListener('click', () => go(''));
 
     const googleHost = card.querySelector('[data-google-host]');
-    if (googleHost) {
-      const studioUrl = new URL('https://oauth.skoonline.org/sdk/studio.js');
-      import(/* @vite-ignore */ studioUrl.href).then(({ mountGoogleSignIn }) => {
-        if (!googleHost.isConnected) return;
-        mountGoogleSignIn(googleHost, {
-          signIn: () => window.location.assign(`/api/auth/google/start?origin=${encodeURIComponent(location.origin)}`)
-        });
-      }).catch(() => {});
-    }
+    if (googleHost) activeGoogleBinding = bindGoogleSignIn(googleHost);
 
     card.querySelectorAll('[data-sw]').forEach((a) => {
       a.onclick = async () => {
