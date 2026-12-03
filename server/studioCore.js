@@ -46,6 +46,36 @@ async function consume(kind,state,owner,session) {
 async function saveReceipt(session,owner,receipt,seconds) {
  await storage.putJson(parts('receipts',session),{owner,sealed:seal(session,receipt),expires:Date.now()+Math.min(Number(seconds)||0,604800)*1000});
 }
+async function inspectStudioBinding(binding) {
+ if(!binding || !Number.isFinite(binding.expires) || binding.expires<=Date.now())return false;
+ let result;
+ try { result=await proxy('/services/oauth/introspect',{body:{studio_session:binding.handle}}); }
+ catch { throw fault('Studio authentication is temporarily unavailable. Retry shortly.',503,'STUDIO_UNAVAILABLE'); }
+ return result.active===true && result.iss===config.sko.origin && result.aud===config.sko.clientId &&
+  result.sub===binding.subject && Number.isFinite(result.exp) && result.exp*1000>Date.now();
+}
+async function saveStudioBinding(session,user,result) {
+ const seconds=Number(result.studio_expires_in),subject=user.studioIdentity?.subject;
+ if(!/^[A-Za-z0-9_-]{43}$/.test(result.studio_session||'') || !Number.isFinite(seconds) || seconds<=0 || seconds>43200 || !subject)throw fault('A central Studio session is required.',401,'STUDIO_REQUIRED');
+ const binding={handle:result.studio_session,subject,owner:String(user.id),email:user.email?.toLowerCase(),expires:Date.now()+seconds*1000};
+ if(!await inspectStudioBinding(binding))throw fault('The Studio session is no longer active.',401,'STUDIO_REQUIRED');
+ await storage.createJson(parts('studio-bindings',session),{owner:String(user.id),sealed:seal('studio-binding:'+session,binding)});
+ return binding.expires;
+}
+async function validateStudioBinding(session,user) {
+ const record=await storage.getJson(parts('studio-bindings',session));
+ if(!record || record.owner!==String(user.id))return false;
+ let binding;
+ try{binding=unseal('studio-binding:'+session,record.sealed);}catch{return false;}
+ if(binding.owner!==String(user.id) || binding.email!==user.email?.toLowerCase() || user.studioIdentity?.issuer!==config.sko.origin || user.studioIdentity?.subject!==binding.subject)return false;
+ return inspectStudioBinding(binding);
+}
+async function revokeStudioBinding(session,owner,scope) {
+ const record=await storage.getJson(parts('studio-bindings',session));
+ if(!record || record.owner!==String(owner))throw fault('A bound Studio session is required.',409,'STUDIO_REQUIRED');
+ const binding=unseal('studio-binding:'+session,record.sealed);
+ await proxy('/services/oauth/revoke',{body:{studio_session:binding.handle,scope}});
+}
 async function handoff(user,session,browserNonce) {
  if(typeof browserNonce!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(browserNonce))throw fault('Missing setup browser binding.');
  const record=await storage.getJson(parts('receipts',session));
@@ -151,6 +181,7 @@ async function withAIContext(req,res,next) {
  try{const doc=await grant(principal(req.user));aiContext.run({id:principal(req.user),userId:req.user.id,revision:doc?.revision||'',mode:doc?.mode||'app'},next);}catch(e){next(e);}
 }
 
-return {principal,aiContext,hash,fault,callback,seal,unseal,proxy,begin,consume,saveReceipt,handoff,completeAI,saveGrant,grant,setMode,disconnect,access,settings,select,routing,personalCompletion,withAIContext};
+return {principal,aiContext,hash,fault,callback,seal,unseal,proxy,begin,consume,saveReceipt,saveStudioBinding,validateStudioBinding,revokeStudioBinding,handoff,completeAI,saveGrant,grant,setMode,disconnect,access,settings,select,routing,personalCompletion,withAIContext};
 }
+
 

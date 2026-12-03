@@ -6,6 +6,7 @@ import { users } from './store/repo.js';
 import store from './store/gcs.js';
 import { STUDIO_COOKIE, studioCookieOptions, issueStudioSession, resolveStudioSession } from './studioSessions.js';
 import * as service from './studioService.js';
+import {createStudioLogin} from './studioLoginCore.js';
 const wrap = fn => (req,res,next) => Promise.resolve(fn(req,res)).catch(next);
 export const studioRouter = Router();
 studioRouter.use((req,res,next)=>/^\/studio(?:\/|$)|^\/ai\/callback$/.test(req.path)?next():next('router'));
@@ -47,42 +48,5 @@ studioRouter.post('/studio/ai/link',wrap(async(req,res)=>{
 }));
 studioRouter.put('/studio/ai/selection',modern,wrap(async(req,res)=>res.json(await service.select(service.principal(req.user),req.body.connection,req.body.capability))));
 studioRouter.post('/studio/ai/disconnect',modern,wrap(async(req,res)=>{await service.disconnect(service.principal(req.user));res.json({ok:true});}));
-const nonceCookie='ob_sko_login';
-export async function startStudioLogin(req,res,next){
-  res.set({'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'});
-  try{
-    const nonce=randomBytes(32).toString('hex');
-    res.cookie(nonceCookie,nonce,{...studioCookieOptions,maxAge:600000});
-    const existing=req.userId?await users.getById(req.userId):null;
-    const tx=await service.begin('login',nonce,nonce,{expectedEmail:existing?.email||null});
-    const data=await service.proxy('/services/oauth/start',{body:{...tx,expected_email:existing?.email||undefined}});
-    const url=new URL(data.url);if(url.origin!==config.sko.origin)throw Error('Unexpected sign-in destination');
-    res.redirect(url.href);
-  }catch(error){next(error);}
-}
-export async function finishStudioLogin(req,res,upsertUser){
-  res.set({'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'});
-  try{
-    const nonce=req.cookies?.[nonceCookie];res.clearCookie(nonceCookie,studioCookieOptions);
-    if(!nonce||typeof req.query.code!=='string'||req.query.code.length>256)throw Error('Invalid response');
-    const tx=await service.consume('login',req.query.state,nonce,nonce);
-    const result=await service.proxy('/services/oauth/token',{body:{code:req.query.code,redirect_uri:service.callback('login'),code_verifier:tx.verifier}});
-    const u=result.user;
-    if(u?.provider!=='google'||typeof u.sub!=='string'||!u.sub.trim()||u.sub.length>512||typeof u.email!=='string'||!u.email.trim()||u.email.length>320||u.emailVerified!==true||!result.sso_receipt)throw Error('Verified Google identity is required');
-    const email=u.email.trim().toLowerCase();
-    if(tx.extra.expectedEmail&&tx.extra.expectedEmail.toLowerCase()!==email)throw Error('Use the same Our Block account');
-    const found=await users.findByEmail(email);
-    if(found?.googleIdentity&&(found.googleIdentity.issuer!==config.sko.origin||found.googleIdentity.subject!==u.sub))throw Error('Account identity conflict');
-    const user=await upsertUser({email,name:u.name,picture:u.picture,provider:'google'});
-    await store.mutate('db/users/'+user.id+'.json',null,current=>{
-      if(!current||current.email?.toLowerCase()!==email)throw Error('Account changed');
-      if(current.googleIdentity&&(current.googleIdentity.issuer!==config.sko.origin||current.googleIdentity.subject!==u.sub))throw Error('Account identity conflict');
-      return {...current,googleIdentity:{issuer:config.sko.origin,subject:u.sub},emailVerified:true};
-    });
-    const session=await issueStudioSession(user);
-    await service.saveReceipt(session.digest,String(user.id),result.sso_receipt,result.sso_expires_in);
-    res.cookie(STUDIO_COOKIE,session.token,{...studioCookieOptions,maxAge:30*86400000});
-    res.redirect('/#/near');
-  }catch{res.redirect('/#/login?error=oauth');}
-}
+export const {startStudioLogin,finishStudioLogin}=createStudioLogin({config,users,store,service,sessions:{STUDIO_COOKIE,studioCookieOptions,issueStudioSession,resolveStudioSession}});
 

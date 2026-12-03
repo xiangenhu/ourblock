@@ -109,18 +109,19 @@ export async function clearPrefix(prefix) {
   return files.length;
 }
 
-export async function listByPrefix(prefix, { limit = 1000 } = {}) {
-  const [files] = await bucket().getFiles({ prefix: full(prefix), maxResults: limit });
+export async function listByPrefix(prefix, { limit = 1000, strict = false } = {}) {
+  const [files] = await bucket().getFiles({ prefix: full(prefix), ...(strict ? {} : {maxResults:limit}) });
   const out = [];
   for (const f of files) {
     if (!f.name.endsWith('.json')) continue;
     try {
       const [buf] = await f.download();
       out.push({ key: strip(f.name).replace(/\.json$/, ''), doc: JSON.parse(buf.toString('utf8')) });
-    } catch {
-      /* skip unreadable */
+    } catch (error) {
+      if (strict) throw error; // Identity linking cannot skip ambiguous/unreadable owners.
+      /* skip unreadable in ordinary public display lists */
     }
-    if (out.length >= limit) break;
+    if (!strict && out.length >= limit) break;
   }
   return out;
 }
@@ -158,3 +159,4 @@ export async function getStream(key) {
 }
 
 export default { get, set, mutate, del, clearPrefix, listByPrefix, putBuffer, getBuffer, getStream };
+

@@ -68,8 +68,8 @@ export const users = {
     return id ? users.getById(id) : null;
   },
 
-  async all() {
-    const rows = await store.listByPrefix('db/users/');
+  async all({strict=false}={}) {
+    const rows = await store.listByPrefix('db/users/',{strict});
     return rows.map((r) => r.doc).filter(Boolean);
   },
 };
@@ -167,3 +167,4 @@ export function toggleReaction(doc, { userId, type }) {
 export const newMediaKey = (ext = '') => `media/${crypto.randomUUID()}${ext}`;
 
 export default { users, posts, nextId, addComment, addLoopStep, toggleReaction, newMediaKey };
+

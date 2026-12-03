@@ -1,6 +1,7 @@
 import { studioConfig } from '../studioConfig.js';
 import { startStudioLogin, finishStudioLogin } from '../studioRoutes.js';
-import { revokeStudioSession } from '../studioSessions.js';
+import { revokeStudioSession,studioCookieOptions } from '../studioSessions.js';
+import { SSO_SUPPRESS_COOKIE,SSO_RETURN_COOKIE } from '../studioLoginPolicy.js';
 import { createAccountSettings } from '../accountSettings.js';
 /**
  * routes/auth.js — authentication, delegated to the OAuth/SMTP gateway.
@@ -117,7 +118,8 @@ router.get('/config', (req, res) => {
     req.headers['x-appengine-country'] || req.headers['x-country-code'] || ''
   ).toString().toUpperCase();
   res.json({
-    googleEnabled: oauthGateway.enabled,
+    googleEnabled: studioConfig.sko.enabled || oauthGateway.enabled,
+    studioEnabled: studioConfig.sko.enabled,
     gatewayEnabled: oauthGateway.enabled,
     gatewayUrl: oauthGateway.url,
     // Maps: provider selection happens client-side (browser location + this hint).
@@ -355,6 +357,8 @@ router.get('/google/start', (req, res, next) => {
   res.redirect(oauthGateway.googleLoginUrl(callbackUrl(req)));
 });
 
+router.get('/studio/recognize',(req,res,next)=>startStudioLogin(req,res,next,{automatic:true}));
+router.get('/studio/email',(req,res,next)=>startStudioLogin(req,res,next,{method:'email'}));
 router.get('/oauth/callback',(req,res)=>finishStudioLogin(req,res,upsertUser));
 
 router.get('/google/callback', async (req, res) => {
@@ -389,7 +393,10 @@ router.get('/settings', requireAuth, createAccountSettings({
 
 /* ─────────────────────────── session / profile ────────────────────────── */
 router.post('/logout', async (req, res, next) => {
-  try { await revokeStudioSession(req,res); } catch(error) { return next(error); }
+  if(studioConfig.sko.enabled&&req.headers.origin!==studioConfig.appUrl)return res.status(403).json({error:'Sign out from Our Block.'});
+  try { await revokeStudioSession(req,res,req.body?.scope||'application'); } catch(error) { return next(error); }
+  res.cookie(SSO_SUPPRESS_COOKIE,'1',{...studioCookieOptions,maxAge:30*86400000});
+  res.clearCookie(SSO_RETURN_COOKIE,{...studioCookieOptions,path:'/api/auth'});
   if (req.userId) {
     const user = await users.getById(req.userId);
     if (user) events.loggedOut(user);
@@ -399,13 +406,14 @@ router.post('/logout', async (req, res, next) => {
 });
 
 router.get('/me', async (req, res) => {
-  if (!req.userId) return res.json({ user: null });
+  res.set('Cache-Control','private, no-store');
+  if (!req.userId) return res.json({ user: null,studioBound:false });
   let user = await users.getById(req.userId);
   // Grant the Founding Steward badge (⑧) lazily to eligible early neighbours (idempotent).
   if (user && isFounder(user.id) && !(user.badges || []).includes('founding-steward')) {
     user = (await grantBadge(user.id, 'founding-steward')) || user;
   }
-  res.json({ user: user ? publicUser(user) : null });
+  res.json({ user: user ? publicUser(user) : null,studioBound:req.studioBound===true });
 });
 
 router.put('/me/location', requireAuth, async (req, res) => {
@@ -437,3 +445,4 @@ router.put('/me/profile', requireAuth, async (req, res) => {
 });
 
 export default router;
+
