@@ -8,12 +8,12 @@ export function bindAccountLauncher(host, { request, t = text => text, load = lo
       if (disposed || !host.isConnected) return;
       if (typeof sdk.mountAccountLauncher !== 'function') throw Error('Account settings unavailable');
       launcher = sdk.mountAccountLauncher(host, {
-        t, showOverallSetup: false,
+        t, capacityOnly: true, showOverallSetup: false,
         account: { load: async () => {
           const { account } = await request();
           return { configured: true, message: [account.name, account.email, account.role, account.isAdmin ? 'Admin' : ''].filter(Boolean).join(' · ') };
         } },
-        appModels: { load: async () => (await request()).appModels }
+        genai: { capabilities: ['text'], load: async () => (await request()).personalAI }
       });
     } catch {
       if (disposed || !host.isConnected) return;
