@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {createStudioLogin} from '../server/studioLoginCore.js';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 test('GCS document and CAS generation are read from one pinned version',async()=>{
  const source=read('server/store/gcs.js'),start=source.indexOf('async function readWithGeneration'),end=source.indexOf('\nexport async function get',start);
@@ -45,31 +46,35 @@ test('existing account data and administrator-associated identity are never over
 });
 function callbackFixture(profile={provider:'google',sub:'verified-sub',email:'Owner@Example.org',emailVerified:true,name:'Owner'}){
  const existing={id:10,email:'owner@example.org',name:'Owner',role:'official',points:6};
- let upserts=0,issued=0,exchanges=0,consumed=false;
- const routes={use(){},get(){},post(){},put(){}};
+ let upserts=0,issued=0,exchanges=0,consumed=false;const records=new Map();
  const service={consume:async()=>{if(consumed)throw Error('replayed');consumed=true;return {verifier:'private-verifier',extra:{}};},
-  proxy:async(path,options)=>{exchanges++;assert.equal(path,'/services/oauth/token');assert.equal(options.body.code_verifier,'private-verifier');return {user:profile,sso_receipt:'private-receipt',sso_expires_in:300};},
-  callback:()=> 'https://ourblock.xiangenhu.info/api/auth/oauth/callback',saveReceipt:async()=>{}};
- const context={Router:()=>routes,requireAuth(){},randomBytes(){throw Error('not called');},
-  config:{appUrl:'https://ourblock.xiangenhu.info',sko:{enabled:true,origin:'https://oauth.skoonline.org'}},
-  users:{findByEmail:async email=>{assert.equal(email,'owner@example.org');return existing;}},
-  store:{mutate:async(key,initial,fn)=>Object.assign(existing,fn(existing))},
-  service,STUDIO_COOKIE:'ob_session',studioCookieOptions:{httpOnly:true,secure:true,sameSite:'lax',path:'/'},
-  issueStudioSession:async user=>{issued++;assert.equal(user.id,10);return {token:'opaque-session',digest:'session-hash'};}};
- const source=read('server/studioRoutes.js').split('\n').filter(l=>!l.startsWith('import ')).join('\n').replaceAll('export ','');
- const api=vm.runInNewContext(source+';({finishStudioLogin})',context);
+  proxy:async(path,options)=>{
+   if(path==='/services/oauth/introspect')return {active:true,iss:'https://oauth.skoonline.org',aud:'ourblock',sub:profile.sub,exp:Math.floor(Date.now()/1000)+3600};
+   exchanges++;assert.equal(path,'/services/oauth/token');assert.equal(options.body.code_verifier,'private-verifier');
+   return {user:profile,studio_session:'h'.repeat(43),studio_expires_in:3600,sso_receipt:'private-receipt',sso_expires_in:300};
+  },
+  callback:()=> 'https://ourblock.xiangenhu.info/api/auth/oauth/callback',saveReceipt:async()=>{},saveStudioBinding:async()=>Date.now()+3600000};
+ const api=createStudioLogin({
+  config:{appUrl:'https://ourblock.xiangenhu.info',sko:{enabled:true,origin:'https://oauth.skoonline.org',clientId:'ourblock'}},
+  users:{getById:async()=>existing,all:async()=>[existing],findByEmail:async email=>{assert.equal(email,'owner@example.org');return existing;}},
+  store:{get:async key=>records.get(key)||null,mutate:async(key,initial,fn)=>{
+   if(key==='db/users/10.json')return Object.assign(existing,fn(existing));
+   const value=fn(records.get(key)||initial);records.set(key,value);return value;
+  }},
+  service,sessions:{STUDIO_COOKIE:'ob_session',studioCookieOptions:{httpOnly:true,secure:true,sameSite:'lax',path:'/'},
+  issueStudioSession:async user=>{issued++;assert.equal(user.id,10);return {token:'o'.repeat(43),digest:'session-hash'};}}});
  const res={cookies:[],set(){return this;},clearCookie(){return this;},cookie(...args){this.cookies.push(args);return this;},redirect(url){this.destination=url;return this;}};
- const req={cookies:{ob_sko_login:'browser'},query:{code:'one-use-code',state:'state'}};
+ const req={cookies:{ob_sko_login:'a'.repeat(64)},query:{code:'one-use-code',state:'state'}};
  return {existing,res,req,service,run:()=>api.finishStudioLogin(req,res,async data=>{upserts++;assert.equal(data.email,'owner@example.org');return existing;}),counts:()=>({upserts,issued,exchanges})};
 }
 test('verified Google callback preserves existing ID/role/points and issues an opaque secure session',async()=>{
  const f=callbackFixture();await f.run();
  assert.equal(f.res.destination,'/#/near');assert.equal(f.existing.id,10);assert.equal(f.existing.role,'official');assert.equal(f.existing.points,6);
- assert.equal(f.existing.googleIdentity.subject,'verified-sub');assert.equal(f.res.cookies[0][0],'ob_session');
+ assert.equal(f.existing.studioIdentity.subject,'verified-sub');assert.equal(f.res.cookies[0][0],'ob_session');
  assert.equal(f.res.cookies[0][2].secure,true);assert.equal(f.res.cookies[0][2].httpOnly,true);
  await f.run();assert.equal(f.res.destination,'/#/login?error=oauth');assert.equal(f.counts().issued,1);
 });
-test('unverified, wrong-provider and missing Google subject responses never upsert accounts',async()=>{
+test('unverified, unsupported-provider and missing subject responses never upsert accounts',async()=>{
  for(const change of [{emailVerified:false},{provider:'github'},{sub:''},{email:''}]){
   const f=callbackFixture({provider:'google',sub:'subject',email:'Owner@Example.org',emailVerified:true,...change});
   await f.run();assert.equal(f.counts().upserts,0);assert.equal(f.counts().issued,0);assert.equal(f.res.destination,'/#/login?error=oauth');
@@ -86,7 +91,7 @@ test('AI iframe route precedes normal auth but delegates browser and durable-ses
  const registrations=[],calls=[];
  const routes={use(...args){registrations.push({kind:'use',args});},get(path,...args){registrations.push({kind:'get',path,args});},post(){},put(){}};
  const requireAuth=()=>{},resolveStudioSession=async()=>({id:10});
- const context={Router:()=>routes,requireAuth,resolveStudioSession,
+ const context={Router:()=>routes,requireAuth,resolveStudioSession,createStudioLogin:()=>({}),issueStudioSession(){},users:{},store:{},
   config:{appUrl:'https://ourblock.xiangenhu.info',sko:{}},
   STUDIO_COOKIE:'ob_session',studioCookieOptions:{sameSite:'lax'},
   service:{completeAI:async(...args)=>calls.push(args)}};
@@ -105,3 +110,4 @@ test('AI iframe route precedes normal auth but delegates browser and durable-ses
  await registrations[index].args[0]({query:{},cookies:{}},res);
  assert.match(res.body,/data-result="connection-failed"/);
 });
+

@@ -132,10 +132,23 @@ async function boot() {
   // viewer's LOCATION (defaultLang(): China detection → geo-IP → locale), overridable by
   // ?lang=, a saved choice, or the in-app switcher.
   try { await initI18n({ hint: defaultLang() }); } catch { /* fall back to English */ }
+  let sessionStatus='unavailable';
   try {
-    const { user } = await api.get('/api/auth/me');
+    const { user,studioBound } = await api.get('/api/auth/me');
     state.user = user;
-  } catch { /* offline / first run */ }
+    sessionStatus=user?'authenticated':'anonymous';
+    if(studioBound || !user)api.clearToken();
+  } catch { /* Unknown local status must never trigger an automatic SSO loop. */ }
+  if(state.config.studioEnabled){
+    try {
+      const sdk=await import('https://oauth.skoonline.org/sdk/studio.js');
+      if(sessionStatus==='authenticated')sdk.completeStudioSession({appId:'ourblock',sessionStatus});
+      else {
+        const result=sdk.recognizeStudioSession({appId:'ourblock',sessionStatus,eligible:true,startUrl:'/api/auth/studio/recognize'});
+        if(result.status==='redirecting')return;
+      }
+    } catch { /* Common manual sign-in remains available during SDK/gateway outages. */ }
+  }
   window.addEventListener('hashchange', routeFromHash);
   routeFromHash();
 }
@@ -237,7 +250,9 @@ function renderAuth() {
     const showGoogle = state.config.googleEnabled && (mode === 'login' || mode === 'register');
 
     const forms = {
-      login: `
+      login: state.config.studioEnabled ? `
+        <a class="btn primary" href="/api/auth/studio/email">${esc(t('Continue with email'))}</a>
+        <div class="auth-switch"><a data-sw="forgot">${esc(t('Forgot password?'))}</a> · ${esc(t('New here?'))} <a data-sw="register">${esc(t('Create an account'))}</a></div>` : `
         <form class="auth-form" data-act="login">
           <div class="field"><label>${esc(t('Email'))}</label><input name="email" type="email" placeholder="you@block.org" required></div>
           <div class="field"><label>${esc(t('Password'))}</label><input name="password" type="password" placeholder="••••••" required></div>
@@ -885,7 +900,7 @@ function renderShell(centerNode) {
         <div><b>${esc(u.name)}</b><span>${esc(t('Lv.'))} ${u.level} ${esc(t(u.levelTitle))} · ${tf('{n} pts', { n: u.pointsEarned || 0 })}</span></div>
       </div>
       <div class="rail-foot"></div>
-      <button class="signout">${esc(t('Sign out'))}</button>
+      <button class="signout">${esc(t('Sign out of this app'))}</button>
     </aside>`);
   const navSlot = rail.querySelector('.nav-slot');
   NAV.forEach((n) => {
@@ -917,7 +932,7 @@ function renderShell(centerNode) {
 function mobileTop() {
   const bar = h(`<div class="mobile-top"><div class="brand cjk">优城美市<small>Our Block</small></div></div>`);
   const right = h(`<div class="mobile-top-right"></div>`);
-  const out = h(`<button class="signout" style="width:auto;padding:7px 12px;background:var(--card);color:var(--ink-soft);border-color:var(--line)">${esc(t('Sign out'))}</button>`);
+  const out = h(`<button class="signout" style="width:auto;padding:7px 12px;background:var(--card);color:var(--ink-soft);border-color:var(--line)">${esc(t('Sign out of this app'))}</button>`);
   out.onclick = signOut;
   const accountHost = h('<span class="studio-account-host"></span>');
   right.append(accountHost, langSwitcher('compact'), themeToggle('compact'), out);
@@ -945,6 +960,10 @@ function fab() {
 
 async function signOut() {
   try { await api.post('/api/auth/logout'); } catch(error) { toast(error.message || 'Sign-out failed. Please retry.', 'bad'); return; }
+  try {
+    const sdk=await import('https://oauth.skoonline.org/sdk/studio.js');
+    sdk.markStudioApplicationSignOut({appId:'ourblock',confirmed:true});
+  } catch { /* The server also maintains the application-only logout guard. */ }
   activeAccountBindings.forEach(binding => binding.destroy());
   activeAccountBindings = [];
   api.clearToken();
@@ -2299,4 +2318,5 @@ function communityView() {
 }
 
 boot();
+
 
