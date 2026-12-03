@@ -17,3 +17,6 @@ jobs:
       - run: node --check public/js/app.js && node --check public/js/studio-binding.js && node --check public/js/studio-login.js && node --check public/js/studio-account.js && node --check server/studioRoutes.js && node --check server/studioCore.js && node --check server/studioSessionCore.js && node --check server/routes/auth.js && node --check server/studioIdentityCore.js && node --check server/studioLoginPolicy.js && node --check server/studioLoginCore.js
       - run: npm ci
       - run: npm test
+
+      - name: Verify central email screen and confirmed logout in desktop/tablet/mobile Chromium
+        run: node docs/u03-login-browser.mjs
