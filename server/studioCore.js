@@ -46,11 +46,24 @@ async function consume(kind,state,owner,session) {
 async function saveReceipt(session,owner,receipt,seconds) {
  await storage.putJson(parts('receipts',session),{owner,sealed:seal(session,receipt),expires:Date.now()+Math.min(Number(seconds)||0,604800)*1000});
 }
-async function handoff(user,session) {
+async function handoff(user,session,browserNonce) {
+ if(typeof browserNonce!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(browserNonce))throw fault('Missing setup browser binding.');
  const record=await storage.getJson(parts('receipts',session));
  if(!record||record.owner!==String(user.id)||record.expires<=Date.now())throw fault('Sign in again through Google using the same Our Block account to enable secure AI setup.',401,'AI_LOGIN_REQUIRED');
- const tx=await begin('ai',String(user.id),session);
+ const tx=await begin('ai',String(user.id),session,{browserHash:hash(browserNonce)});
  return proxy('/services/sso/start',{body:{...tx,receipt:unseal(session,record.sealed),expected_email:user.email,intended_uses:['text']}});
+}
+async function completeAI(state,browserNonce,code,resolveSession) {
+ if(typeof state!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(state)||typeof browserNonce!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(browserNonce)||typeof code!=='string'||!code||code.length>256)throw fault('Invalid setup response.');
+ const pending=await storage.getJson(parts('transactions',state));
+ if(!pending||pending.kind!=='ai'||pending.used||pending.expires<=Date.now()||pending.extra?.browserHash!==hash(browserNonce))throw fault('Setup expired or belongs to another browser.');
+ const user=await resolveSession(pending.session);
+ if(!user||String(user.id)!==pending.owner)throw fault('The initiating session is no longer valid.');
+ const tx=await consume('ai',state,pending.owner,pending.session);
+ const tokens=await proxy('/oauth/token',{body:{grant_type:'authorization_code',code,redirect_uri:callback('ai'),code_verifier:tx.verifier}});
+ const current=await resolveSession(pending.session);
+ if(!current||String(current.id)!==pending.owner)throw fault('The initiating session is no longer valid.');
+ await saveGrant(pending.owner,tokens);
 }
 const tokenShape=data=>{
  if(typeof data.access_token!=='string'||typeof data.refresh_token!=='string')throw fault('The proxy returned incomplete authorization.',502);
@@ -138,5 +151,6 @@ async function withAIContext(req,res,next) {
  try{const doc=await grant(principal(req.user));aiContext.run({id:principal(req.user),userId:req.user.id,revision:doc?.revision||'',mode:doc?.mode||'app'},next);}catch(e){next(e);}
 }
 
-return {principal,aiContext,hash,fault,callback,seal,unseal,proxy,begin,consume,saveReceipt,handoff,saveGrant,grant,setMode,disconnect,access,settings,select,routing,personalCompletion,withAIContext};
+return {principal,aiContext,hash,fault,callback,seal,unseal,proxy,begin,consume,saveReceipt,handoff,completeAI,saveGrant,grant,setMode,disconnect,access,settings,select,routing,personalCompletion,withAIContext};
 }
+

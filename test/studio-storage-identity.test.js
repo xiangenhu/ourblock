@@ -81,3 +81,27 @@ test('subject conflicts and missing browser binding fail before account mutation
  const missing=callbackFixture();missing.req.cookies={};await missing.run();
  assert.equal(missing.counts().exchanges,0);assert.equal(missing.counts().issued,0);
 });
+
+test('AI iframe route precedes normal auth but delegates browser and durable-session validation',async()=>{
+ const registrations=[],calls=[];
+ const routes={use(...args){registrations.push({kind:'use',args});},get(path,...args){registrations.push({kind:'get',path,args});},post(){},put(){}};
+ const requireAuth=()=>{},resolveStudioSession=async()=>({id:10});
+ const context={Router:()=>routes,requireAuth,resolveStudioSession,
+  config:{appUrl:'https://ourblock.xiangenhu.info',sko:{}},
+  STUDIO_COOKIE:'ob_session',studioCookieOptions:{sameSite:'lax'},
+  service:{completeAI:async(...args)=>calls.push(args)}};
+ const source=read('server/studioRoutes.js').split('\n').filter(l=>!l.startsWith('import ')).join('\n').replaceAll('export ','');
+ vm.runInNewContext(source,context);
+ const index=registrations.findIndex(r=>r.path==='/ai/callback');
+ assert.ok(index>=0&&index<registrations.findIndex(r=>r.args.includes(requireAuth)));
+ const res={set(value){this.headers=value;return this;},clearCookie(...args){this.cleared=args;},type(){return this;},send(value){this.body=value;}};
+ await registrations[index].args[0]({query:{state:'state',code:'code'},cookies:{ob_ai_setup:'proof'}},res);
+ assert.deepEqual(calls[0],['state','proof','code',resolveStudioSession]);
+ assert.match(res.body,/data-result="connected"/);
+ assert.equal(res.cleared[1].sameSite,'none');assert.equal(res.cleared[1].secure,true);
+ assert.equal(res.cleared[1].httpOnly,true);assert.equal(res.cleared[1].path,'/api/ai/callback');
+ assert.equal(context.studioCookieOptions.sameSite,'lax');
+ context.service.completeAI=async()=>{throw Error('wrong browser');};
+ await registrations[index].args[0]({query:{},cookies:{}},res);
+ assert.match(res.body,/data-result="connection-failed"/);
+});

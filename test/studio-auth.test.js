@@ -52,9 +52,9 @@ test('encrypted AI grants bind tokens to immutable local account IDs',async()=>{
 test('AI setup receipt requires the original session and account',async()=>{
  const f=fixture();
  await f.service.saveReceipt('session','10','receipt',300);
- await assert.rejects(f.service.handoff({id:11,email:'other@example.org'},'session'));
- await assert.rejects(f.service.handoff({id:10,email:'owner@example.org'},'wrong-session'));
- await f.service.handoff({id:10,email:'owner@example.org'},'session');
+ await assert.rejects(f.service.handoff({id:11,email:'other@example.org'},'session','b'.repeat(43)));
+ await assert.rejects(f.service.handoff({id:10,email:'owner@example.org'},'wrong-session','b'.repeat(43)));
+ await f.service.handoff({id:10,email:'owner@example.org'},'session','b'.repeat(43));
  const body=JSON.parse(f.calls[0].options.body);
  assert.equal(body.receipt,'receipt');assert.equal(body.expected_email,'owner@example.org');
  assert.equal(body.redirect_uri,'https://ourblock.xiangenhu.info/api/ai/callback');
@@ -106,4 +106,51 @@ test('anonymous and image requests retain existing execution without dispatching
  assert.equal(await f.service.personalCompletion({user:'note'}),null);
  await f.service.aiContext.run({id:'10'},async()=>assert.equal(await f.service.personalCompletion({image:{base64:'never-send-as-text'},user:'note'}),null));
  assert.equal(f.calls.length,0);
+});
+
+async function iframeFixture(){
+ const f=fixture(),sessions=createStudioSessions({store:f.storage,users:{getById:async id=>({id,email:'owner@example.org'})}});
+ const session=await sessions.issueStudioSession({id:10}),nonce='n'.repeat(43);
+ await f.service.saveReceipt(session.digest,'10','receipt',300);
+ await f.service.handoff({id:10,email:'owner@example.org'},session.digest,nonce);
+ const tx=JSON.parse(f.calls[0].options.body);
+ // The fixture's gateway response includes tokens only for the code exchange.
+ const service=createStudioService({config:f.config,storage:f.storage,fetchImpl:async(url,options)=>{
+  f.calls.push({url,options});return {ok:true,json:async()=>({access_token:'access',refresh_token:'refresh',expires_in:3600})};
+ }});
+ return {...f,service,sessions,session,nonce,state:tx.state};
+}
+test('iframe callback succeeds with narrow browser proof and durable session, without the Lax login cookie',async()=>{
+ const f=await iframeFixture();
+ await f.service.completeAI(f.state,f.nonce,'one-use-code',f.sessions.resolveStudioSession);
+ assert.equal(await f.service.access('10'),'access');assert.equal(await f.service.grant('11'),null);
+ const exchange=JSON.parse(f.calls[1].options.body);
+ assert.equal(exchange.redirect_uri,'https://ourblock.xiangenhu.info/api/ai/callback');
+ assert.ok(exchange.code_verifier);assert.equal(exchange.code,'one-use-code');
+ await assert.rejects(f.service.completeAI(f.state,f.nonce,'one-use-code',f.sessions.resolveStudioSession));
+ assert.equal(f.calls.length,2);
+});
+test('missing or wrong iframe proof never exchanges tokens and does not consume the legitimate transaction',async()=>{
+ const f=await iframeFixture();
+ for(const nonce of [undefined,'bad','x'.repeat(43)])await assert.rejects(f.service.completeAI(f.state,nonce,'code',f.sessions.resolveStudioSession));
+ assert.equal(f.calls.length,1);
+ await f.service.completeAI(f.state,f.nonce,'code',f.sessions.resolveStudioSession);
+ assert.equal(await f.service.access('10'),'access');
+});
+test('expired, revoked, deleted and remapped initiating sessions reject iframe grants',async()=>{
+ for(const change of ['expired','revoked','deleted','remapped']){
+  const f=await iframeFixture(),key='studio/v1/sessions/'+f.session.digest+'.json';
+  let resolve=f.sessions.resolveStudioSession;
+  if(change==='expired')f.storage.data.set(key,{userId:10,expires:0});
+  if(change==='revoked')await f.sessions.revokeStudioSession({cookies:{ob_session:f.session.token}},{clearCookie(){}});
+  if(change==='deleted')resolve=async()=>null;
+  if(change==='remapped')resolve=async()=>({id:11});
+  await assert.rejects(f.service.completeAI(f.state,f.nonce,'code',resolve));
+  assert.equal(f.calls.length,1);assert.equal(await f.service.grant('10'),null);
+ }
+});
+test('logout during code exchange prevents saving the new personal grant',async()=>{
+ const f=await iframeFixture();let checks=0;
+ await assert.rejects(f.service.completeAI(f.state,f.nonce,'code',async digest=>++checks===1?f.sessions.resolveStudioSession(digest):null));
+ assert.equal(f.calls.length,2);assert.equal(await f.service.grant('10'),null);
 });
