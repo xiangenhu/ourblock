@@ -1,24 +1,31 @@
 // Thin binding: the central SDK owns the complete Google sign-in interface.
 const loadStudio = () => import('https://oauth.skoonline.org/sdk/studio.js');
-export function bindGoogleSignIn(host, { doc = document, win = window, load = loadStudio } = {}) {
-  let disposed = false, mounted, attempt = 0;
+export function bindGoogleSignIn(host, { doc = document, win = window, load = loadStudio, t = text => text } = {}) {
+  let disposed = false, mounted, sdk, attempt = 0;
   const alive = () => !disposed && host.isConnected;
   const language = () => doc.documentElement.lang || 'en';
-  const refresh = () => { if (alive()) mounted?.updateLanguage?.(language()); };
+  function mount() {
+    mounted = sdk.mountGoogleSignIn(host, {
+      appName: 'Our Block', language: language(),
+      t: text => text === 'Google sign-in' ? 'Our Block' : t(text),
+      signIn() {
+        if (alive()) win.location.assign('/api/auth/google/start?origin=' + encodeURIComponent(win.location.origin));
+      }
+    });
+  }
+  const refresh = () => {
+    if (!alive() || !mounted) return;
+    if (typeof mounted.updateLanguage === 'function') mounted.updateLanguage(language());
+    else { mounted.destroy(); mount(); }
+  };
   async function start() {
     const current = ++attempt;
     try {
-      const sdk = await load();
+      const loaded = await load();
       if (!alive() || current !== attempt) return;
+      sdk = loaded;
       if (typeof sdk.mountGoogleSignIn !== 'function') throw Error('Google sign-in unavailable');
-      mounted = sdk.mountGoogleSignIn(host, {
-        appName: 'Our Block',
-        language: language(),
-        signIn() {
-          if (!alive()) return;
-          win.location.assign('/api/auth/google/start?origin=' + encodeURIComponent(win.location.origin));
-        }
-      });
+      mount();
     } catch {
       if (!alive() || current !== attempt) return;
       const message = doc.createElement('p');

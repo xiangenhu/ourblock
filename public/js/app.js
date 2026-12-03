@@ -298,7 +298,7 @@ function renderAuth() {
     card.querySelector('[data-back]')?.addEventListener('click', () => go(''));
 
     const googleHost = card.querySelector('[data-google-host]');
-    if (googleHost) activeGoogleBinding = bindGoogleSignIn(googleHost);
+    if (googleHost) activeGoogleBinding = bindGoogleSignIn(googleHost, { t });
 
     card.querySelectorAll('[data-sw]').forEach((a) => {
       a.onclick = async () => {
