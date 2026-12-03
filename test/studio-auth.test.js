@@ -1,0 +1,109 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {createStudioService} from '../server/studioCore.js';
+import {createStudioSessions} from '../server/studioSessionCore.js';
+const clone = value => value == null ? value : structuredClone(value);
+function memory() {
+ const data = new Map();
+ const key = parts => Array.isArray(parts) ? parts.join('/') : parts;
+ return {data, async getJson(parts){return clone(data.get(key(parts)) ?? null);},
+  async putJson(parts,value){data.set(key(parts),clone(value));},
+  async createJson(parts,value){if(data.has(key(parts)))throw Error('duplicate');data.set(key(parts),clone(value));},
+  async updateJson(parts,fn){const k=key(parts);const value=fn(clone(data.get(k)??null));data.set(k,clone(value));return clone(value);},
+  async get(parts){return this.getJson(parts);},
+  async mutate(parts,initial,fn){const k=key(parts);const value=await fn(clone(data.has(k)?data.get(k):initial));data.set(k,clone(value));return clone(value);}
+ };
+}
+function fixture(enabled=true) {
+ const storage=memory(),calls=[];
+ const config={appUrl:'https://ourblock.xiangenhu.info',sko:{enabled,origin:'https://oauth.skoonline.org',clientId:'ourblock',clientSecret:'test-secret',encryptionKey:'12'.repeat(32)}};
+ const service=createStudioService({config,storage,fetchImpl:async(url,options)=>{calls.push({url,options});return {ok:true,json:async()=>({})};}});
+ return {storage,calls,config,service};
+}
+test('Google authorization uses S256, exact callback and encrypted private verifier',async()=>{
+ const f=fixture(),tx=await f.service.begin('login','browser','browser',{expectedEmail:'owner@example.org'});
+ assert.equal(tx.redirect_uri,'https://ourblock.xiangenhu.info/api/auth/oauth/callback');
+ assert.equal(tx.code_challenge_method,'S256');assert.match(tx.state,/^[A-Za-z0-9_-]{43}$/);
+ const [record]=f.storage.data.values();assert.equal(typeof record.sealed.body,'string');
+ const pending=await f.service.consume('login',tx.state,'browser','browser');
+ assert.equal(tx.code_challenge,createHash('sha256').update(pending.verifier).digest('base64url'));
+ assert.equal(pending.extra.expectedEmail,'owner@example.org');
+ assert.ok(!JSON.stringify(record).includes(pending.verifier));
+ await assert.rejects(f.service.consume('login',tx.state,'browser','browser'),/expired|session/);
+});
+test('wrong browser, owner, purpose, expired state and malformed state fail closed',async()=>{
+ const f=fixture(),tx=await f.service.begin('ai','10','session');
+ for(const args of [['ai',tx.state,'11','session'],['ai',tx.state,'10','other'],['login',tx.state,'10','session'],['ai','invalid','10','session']])
+  await assert.rejects(f.service.consume(...args));
+ const [key,record]=[...f.storage.data.entries()][0];f.storage.data.set(key,{...record,expires:Date.now()-1});
+ await assert.rejects(f.service.consume('ai',tx.state,'10','session'));
+});
+test('encrypted AI grants bind tokens to immutable local account IDs',async()=>{
+ const f=fixture(),tokens={access_token:'private-access',refresh_token:'private-refresh',expires_in:3600};
+ await f.service.saveGrant('10',tokens);const doc=await f.service.grant('10');
+ assert.doesNotMatch(JSON.stringify(doc),/private-access|private-refresh/);
+ assert.equal(await f.service.access('10'),'private-access');
+ assert.throws(()=>f.service.unseal('11',doc.sealed));
+ await assert.rejects(f.service.access('11'));
+ await f.service.disconnect('10');await assert.rejects(f.service.access('10'));
+ assert.equal(f.service.principal({id:10,email:'changes@example.org'}),'10');
+});
+test('AI setup receipt requires the original session and account',async()=>{
+ const f=fixture();
+ await f.service.saveReceipt('session','10','receipt',300);
+ await assert.rejects(f.service.handoff({id:11,email:'other@example.org'},'session'));
+ await assert.rejects(f.service.handoff({id:10,email:'owner@example.org'},'wrong-session'));
+ await f.service.handoff({id:10,email:'owner@example.org'},'session');
+ const body=JSON.parse(f.calls[0].options.body);
+ assert.equal(body.receipt,'receipt');assert.equal(body.expected_email,'owner@example.org');
+ assert.equal(body.redirect_uri,'https://ourblock.xiangenhu.info/api/ai/callback');
+ assert.equal(body.code_challenge_method,'S256');assert.deepEqual(body.intended_uses,['text']);
+});
+test('disabled configuration never dispatches gateway requests',async()=>{
+ const f=fixture(false);await assert.rejects(f.service.proxy('/services/oauth/start',{body:{}}),/not enabled/);
+ assert.equal(f.calls.length,0);assert.equal((await f.service.settings('10')).configured,false);
+});
+test('ordinary sign-out does not remove saved AI grants',async()=>{
+ const f=fixture();await f.service.saveGrant('10',{access_token:'access',refresh_token:'refresh',expires_in:3600});
+ const sessionStore=memory();const sessions=createStudioSessions({store:sessionStore,users:{getById:async id=>({id,role:'resident'})}});
+ const session=await sessions.issueStudioSession({id:10});
+ let cleared;await sessions.revokeStudioSession({cookies:{ob_session:session.token}},{clearCookie:(...args)=>{cleared=args;}});
+ assert.equal(cleared[0],'ob_session');assert.equal(await f.service.access('10'),'access');
+});
+test('opaque sessions persist stable numeric user ID and revalidate current user',async()=>{
+ const store=memory();let requested;
+ const sessions=createStudioSessions({store,users:{getById:async id=>{requested=id;return {id,email:'owner@example.org',role:'resident'};}}});
+ const session=await sessions.issueStudioSession({id:10});assert.match(session.token,/^[A-Za-z0-9_-]{43}$/);
+ assert.ok(!JSON.stringify([...store.data.values()]).includes(session.token));
+ const req={cookies:{ob_session:session.token},userId:999};let next=0;
+ await sessions.attachStudioSession(req,{},error=>{if(error)throw error;next++;});
+ assert.equal(req.userId,10);assert.equal(requested,10);assert.equal(req.studioSession,session.digest);assert.equal(next,1);
+});
+test('expired, revoked, unknown and malformed opaque sessions cannot fall back to legacy identity',async()=>{
+ const store=memory();let userReads=0;
+ const sessions=createStudioSessions({store,users:{getById:async()=>{userReads++;return {id:10};}}});
+ const issued=await sessions.issueStudioSession({id:10});
+ await sessions.revokeStudioSession({cookies:{ob_session:issued.token}},{clearCookie(){}});
+ for(const token of [issued.token,'unknown','x'.repeat(43)]){
+  const req={cookies:{ob_session:token},userId:10};
+  await sessions.attachStudioSession(req,{},error=>{if(error)throw error;});
+  assert.equal(req.userId,null);assert.equal(req.studioSession,undefined);
+ }
+ const fresh=await sessions.issueStudioSession({id:10});const path='studio/v1/sessions/'+fresh.digest+'.json';
+ store.data.set(path,{userId:10,expires:0,revoked:false});
+ const req={cookies:{ob_session:fresh.token},userId:10};await sessions.attachStudioSession(req,{},error=>{if(error)throw error;});
+ assert.equal(req.userId,null);assert.equal(userReads,0);
+});
+test('session storage failures propagate without authenticating a legacy fallback',async()=>{
+ const sessions=createStudioSessions({store:{get:async()=>{throw Error('storage unavailable');}},users:{}});
+ const req={cookies:{ob_session:'x'.repeat(43)},userId:10};let failure;
+ await sessions.attachStudioSession(req,{},error=>failure=error);
+ assert.equal(failure.message,'storage unavailable');assert.equal(req.userId,null);
+});
+test('anonymous and image requests retain existing execution without dispatching personal AI',async()=>{
+ const f=fixture();
+ assert.equal(await f.service.personalCompletion({user:'note'}),null);
+ await f.service.aiContext.run({id:'10'},async()=>assert.equal(await f.service.personalCompletion({image:{base64:'never-send-as-text'},user:'note'}),null));
+ assert.equal(f.calls.length,0);
+});

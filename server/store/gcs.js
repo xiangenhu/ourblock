@@ -51,8 +51,9 @@ const is404 = (e) => e && (e.code === 404 || e.code === '404');
 async function readWithGeneration(key) {
   const file = bucket().file(full(key));
   try {
-    const [buf] = await file.download();
     const [meta] = await file.getMetadata();
+    // Pin the downloaded document to the same generation used by CAS.
+    const [buf] = await bucket().file(full(key), { generation: meta.generation }).download();
     return { doc: JSON.parse(buf.toString('utf8')), generation: meta.generation };
   } catch (e) {
     if (is404(e)) return { doc: null, generation: 0 };

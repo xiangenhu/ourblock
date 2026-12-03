@@ -10,7 +10,6 @@ export function createAccountSettings({ getUser, modelStatus, isAdmin }) {
       res.set('Cache-Control', 'private, no-store');
       res.json({
         account: { id: user.id, name: user.name, email: user.email, role: user.role || 'resident', isAdmin: isAdmin(user.email) },
-        personalAI: { configured: false, linked: false, providers: [], defaults: {}, selectedProviderId: null, message: 'Personal AI setup requires the Our Block gateway registration and secure connection adapter.' },
         appModels: {
           models: id ? [{ id, displayName: model.vendor + ' · ' + model.model, available: true, locked: true, source: 'app' }] : [],
           current: id,
