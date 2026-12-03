@@ -23,6 +23,7 @@ test('central UI receives current app identity/locale; only native start route i
   await flush();
   assert.equal(f.calls[0].appName, 'Our Block');
   assert.equal(f.calls[0].language, 'en');
+  assert.equal(f.calls[0].t('Google sign-in'), 'Our Block');
   f.calls[0].signIn();
   assert.equal(f.navigations[0], '/api/auth/google/start?origin=https%3A%2F%2Fourblock.xiangenhu.info');
   f.doc.documentElement.lang = 'vi';
@@ -59,6 +60,22 @@ test('SPA disposes the binding on route and form changes; obsolete Google artwor
   const app = readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
   assert.match(app, /function routeFromHash\(\) \{\s*activeGoogleBinding\?\.destroy\(\)/);
   assert.match(app, /const mount = \(\) => \{\s*activeGoogleBinding\?\.destroy\(\)/);
-  assert.match(app, /activeGoogleBinding = bindGoogleSignIn\(googleHost\)/);
+  assert.ok(app.includes('activeGoogleBinding = bindGoogleSignIn(googleHost, { t })'));
   assert.doesNotMatch(app, /GOOGLE_G|mountGoogleSignIn/);
+});
+
+test('SDK without locale update API remounts with native translations', async () => {
+  const f = fixture(); let locale = 'en';
+  const sdk = { mountGoogleSignIn(h, options) {
+    f.calls.push(options); return { destroy() {} };
+  } };
+  const b = bindGoogleSignIn(f.host, { ...f, load: async () => sdk, t: text => locale + ':' + text });
+  await flush();
+  assert.equal(f.calls[0].t('Continue with Google'), 'en:Continue with Google');
+  locale = 'vi'; f.doc.documentElement.lang = locale;
+  f.win.dispatchEvent(new Event('i18n:languagechange'));
+  assert.equal(f.calls.length, 2);
+  assert.equal(f.calls[1].language, 'vi');
+  assert.equal(f.calls[1].t('Continue with Google'), 'vi:Continue with Google');
+  b.destroy();
 });
