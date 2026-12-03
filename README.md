@@ -1,6 +1,23 @@
 # 优城美市 · Our Block
 
-> Your block, in good hands — together.
+> **My campus. My voice. Our future.**
+>
+> **Explore · Empower · Enact — Human agency in the AI era.**
+
+**AI expands possibilities.** We choose the direction and take
+responsibility. Our Block makes campus and neighbourhood participation a concrete setting
+for human agency: choosing what matters, making informed decisions, acting with others,
+and reflecting on the consequences.
+
+- **Explore:** notice what matters and bring your own questions and evidence.
+- **Empower:** find your voice, listen to others, and build our capacity to act.
+- **Enact:** choose a responsible next step, act together, and check what changed.
+
+Engagement runs through all three moves. The original 4E presentation is retained as
+background material; the current public message is Explore · Empower · Enact.
+All public messaging uses English source strings and the shared hash-based i18n runtime,
+including the factsheet and teaser. Their language picker follows the same saved preference
+and URL language as the app; translations are stored in GCS through the existing gateway.
 
 A place-based civic-wellbeing app where residents notice what is **good** and flag what
 **needs care**, then act. Designed as a psychological-empowerment intervention: capture is

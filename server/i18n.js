@@ -75,7 +75,14 @@ async function translateInto(lang, items, userId) {
     userId,
     maxTokens: Math.min(4000, 200 + items.length * 40),
     json: true,
-    system: TR_SYSTEM.replace('{LANG}', lang),
+    system: TR_SYSTEM.replace('{LANG}', lang) + (lang === 'zh'
+      ? ' For the campus-agency message, translate "My campus. My voice. Our future." as "我的校园我做主". ' +
+        'Translate "Explore · Empower · Enact" as "探索 · 赋能 · 行动" and ' +
+        'the individual step names "Explore", "Empower", "Enact" as "探索", "赋能", "行动". ' +
+        '"Human agency in the AI era" as "AI时代的人的能动性". ' +
+        'Translate "AI expands possibilities. We choose the direction and take responsibility." as ' +
+        '"AI拓展可能，行动由我发起；方向由我们决定，责任由我们承担。".'
+      : ''),
     user: JSON.stringify({ strings: payload }),
   });
   if (!txt) return {};

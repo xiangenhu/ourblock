@@ -359,11 +359,30 @@ a{color:inherit}
 .auth-back:hover{color:var(--green-2)}
 
 .hero{text-align:center;padding:42px 12px 30px;max-width:740px;margin:0 auto}
-.hero h1{font-family:var(--display);font-weight:800;font-size:clamp(30px,5vw,46px);line-height:1.05;letter-spacing:-.01em;color:var(--ink)}
+.hero h1{font-family:var(--display);font-weight:800;font-size:clamp(32px,6vw,58px);line-height:1.2;letter-spacing:-.01em;color:var(--ink)}
 .hero p{font-size:15.5px;color:var(--ink-soft);margin-top:14px;line-height:1.55}
 .hero-cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:22px}
 .hero-cta .btn{width:auto;padding:13px 22px;font-size:14px}
 .hero-note{font-size:12px;color:var(--ink-soft);margin-top:16px;line-height:1.5}
+
+/* Human agency: a shared purpose for campus and neighbourhood action. */
+.agency-eyebrow{font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--ink-soft);margin-bottom:14px}
+.agency-motto{display:block;font-family:var(--display);font-size:clamp(18px,3vw,25px);font-weight:800;color:var(--ink);margin-top:20px;line-height:1.4}
+.hero .agency-promise{margin-top:22px}
+.agency-principles{margin:8px 0 30px}
+.agency-principles>h2{font-family:var(--display);font-size:clamp(18px,2.5vw,23px);text-align:center;margin-bottom:16px;color:var(--ink)}
+.agency-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;list-style:none;padding:0}
+.agency-card{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--green-2);border-radius:14px;padding:20px;box-shadow:var(--shadow-sm)}
+.agency-step{font-family:var(--display);font-size:22px;font-weight:800;color:var(--ink)}
+.agency-card h3{font-size:15px;margin:10px 0 7px;line-height:1.4;color:var(--ink)}
+.agency-card p,.agency-definition{font-size:13px;line-height:1.6;color:var(--ink-soft)}
+.agency-definition{max-width:800px;margin:16px auto 0;text-align:center}
+.agency-banner{background:var(--green-tint);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;margin-bottom:18px}
+.agency-banner .agency-eyebrow{margin-bottom:8px;font-size:11px}
+.agency-banner h2{font-size:24px;line-height:1.35;color:var(--ink)}
+.agency-banner p{font-size:13px;line-height:1.5;color:var(--ink-soft);margin-top:6px}
+.agency-banner .agency-motto{font-size:17px;margin-top:10px}
+@media(max-width:680px){.agency-grid{grid-template-columns:1fr}.agency-card{padding:16px}.hero{padding:30px 0 24px}}
 
 .land-map{margin-top:8px}
 .land-map .gmap{height:280px}
