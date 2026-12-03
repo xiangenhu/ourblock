@@ -19,13 +19,18 @@ async function attachStudioSession(req,res,next) {
   req.userId = null; req.user = null;
   try {
     if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return next();
-    const digest = hash(token), session = await store.get(path(digest));
-    if (!session || session.revoked || session.expires <= now()) return next();
-    const user = await users.getById(session.userId);
+    const digest = hash(token), user = await resolveStudioSession(digest);
     if (!user) return next();
     req.userId = user.id; req.user = user; req.studioSession = digest;
     next();
   } catch(error) { next(error); }
+}
+async function resolveStudioSession(digest) {
+  if (typeof digest !== 'string' || !/^[a-f0-9]{64}$/.test(digest)) return null;
+  const session = await store.get(path(digest));
+  if (!session || session.revoked || !Number.isFinite(session.expires) || session.expires <= now()) return null;
+  const user = await users.getById(session.userId);
+  return user && String(user.id) === String(session.userId) ? user : null;
 }
 async function revokeStudioSession(req,res) {
   const token = req.cookies?.[STUDIO_COOKIE];
@@ -35,5 +40,6 @@ async function revokeStudioSession(req,res) {
   res.clearCookie(STUDIO_COOKIE,studioCookieOptions);
 }
 
-return {STUDIO_COOKIE,studioCookieOptions,issueStudioSession,attachStudioSession,revokeStudioSession};
+return {STUDIO_COOKIE,studioCookieOptions,issueStudioSession,attachStudioSession,revokeStudioSession,resolveStudioSession};
 }
+
