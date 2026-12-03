@@ -193,7 +193,7 @@ function routeFromHash() {
   activeGoogleBinding?.destroy();
   activeGoogleBinding = null;
   const hash = location.hash.replace(/^#\/?/, '');
-  const [seg, id] = hash.split('/');
+  const [seg, id] = hash.split('?')[0].split('/');
 
   // Anonymous visitors get a public landing page — not the login wall. They can
   // explore samples, read posts, share something good, or choose to log in.
@@ -237,7 +237,7 @@ function verifyPhotoGeo(draft, statusEl, onChange) {
 function renderAuth() {
   let mode = 'login';           // login | register | verify | forgot | reset
   let pendingEmail = '';        // carried into verify / reset
-  const oauthErr = /[?&]error=oauth/.test(location.hash);
+  const oauthErr = /[?&]error=(?:oauth|unavailable)(?:&|$)/.test(location.hash);
 
   const setErr = (card, msg, kind = 'auth-err') => {
     card.querySelector('.err-slot').innerHTML = msg ? `<div class="${kind}">${esc(msg)}</div>` : '';
@@ -310,7 +310,7 @@ function renderAuth() {
         ${forms[mode]}
       </div></div>`);
 
-    if (oauthErr && mode === 'login') setErr(card, t("Google sign-in didn't complete. Please try again."));
+    if (oauthErr && mode === 'login') setErr(card, t("Studio sign-in didn't complete. Please try again."));
 
     card.querySelector('[data-back]')?.addEventListener('click', () => go(''));
 
@@ -329,7 +329,8 @@ function renderAuth() {
       };
     });
 
-    card.querySelector('.auth-form').onsubmit = async (e) => {
+    const form = card.querySelector('.auth-form');
+    if (form) form.onsubmit = async (e) => {
       e.preventDefault();
       const act = e.target.dataset.act;
       const btn = e.target.querySelector('button');
@@ -968,8 +969,7 @@ async function signOut() {
   activeAccountBindings = [];
   api.clearToken();
   state.user = null;
-  location.hash = '';
-  renderAuth();
+  go('login');
 }
 
 /* ---------------------------------------------------------------- account */
