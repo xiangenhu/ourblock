@@ -1,3 +1,4 @@
+import { createAccountSettings } from '../accountSettings.js';
 /**
  * routes/auth.js — authentication, delegated to the OAuth/SMTP gateway.
  *
@@ -370,6 +371,15 @@ router.get('/google/callback', async (req, res) => {
     res.redirect('/#/login?error=oauth');
   }
 });
+
+router.get('/settings', requireAuth, createAccountSettings({
+  getUser: id => users.getById(id),
+  isAdmin: isAdminEmail,
+  modelStatus: () => {
+    const vendor = config.llm.vendor, selected = config.llm.vendors[vendor];
+    return { configured: config.has.llm(), vendor, model: config.llm.modelOverride || selected?.model || '' };
+  }
+}));
 
 /* ─────────────────────────── session / profile ────────────────────────── */
 router.post('/logout', async (req, res) => {

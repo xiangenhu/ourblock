@@ -691,3 +691,6 @@ a{color:inherit}
 @media(max-width:960px){
   #app:has(> .pnav) + #studio-footer-host{margin-bottom:100px}
 }
+
+/* Keep the common account control visible in the compact signed-in header. */
+@media(max-width:960px){.mobile-top{gap:8px;align-items:flex-start}.mobile-top-right{min-width:0}.mobile-top-right{flex-wrap:wrap;justify-content:flex-end}.mobile-top .studio-account-host{display:inline-flex;flex-shrink:0}.mobile-top-right .lang-switch.compact{max-width:85px}}
