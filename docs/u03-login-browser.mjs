@@ -14,25 +14,12 @@ app.use('/api',(_req,res)=>res.json({enabled:false,dict:{},posts:[],items:[],ok:
 app.use(express.static(fileURLToPath(new URL('../public/',import.meta.url))));
 const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
 const origin='http://127.0.0.1:'+server.address().port;
-const sdk=`
-export function recognizeStudioSession(){return {status:'manual',reason:'signed-out'};}
-export function completeStudioSession(){return true;}
-export function markStudioApplicationSignOut(){return true;}
-export function mountGoogleSignIn(host,options){
- const b=document.createElement('button');b.textContent='Continue with Google';b.onclick=()=>options.signIn();host.replaceChildren(b);
- return {destroy(){host.replaceChildren();},updateLanguage(){}};
-}
-export function mountStudioFooter(){return {destroy(){}};}
-export function mountAccountLauncher(){return {destroy(){}};}
-export function openGenAISetup(){throw Error('AI setup must not run during login UI tests');}
-`;
 try{
  for(const [size,viewport]of [['desktop',{width:1280,height:800}],['tablet',{width:768,height:1024}],['mobile',{width:390,height:844}]]){
   const context=await browser.newContext({viewport,locale:'en-US'}),errors=[];
   await context.route('**/*',route=>{
    const url=new URL(route.request().url());
-   if(url.origin==='https://oauth.skoonline.org'&&url.pathname==='/sdk/studio.js')return route.fulfill({status:200,contentType:'application/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:sdk});
-   if(url.origin==='https://oauth.skoonline.org'&&url.pathname.endsWith('.css'))return route.fulfill({status:200,contentType:'text/css',body:''});
+   if(url.origin==='https://oauth.skoonline.org'&&url.pathname.startsWith('/sdk/'))return route.fallback();
    return url.origin===origin?route.continue():route.abort();
   });
   const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));
@@ -48,13 +35,15 @@ try{
   await page.getByText('Back to sign in',{exact:true}).click();await email.waitFor();
   await page.getByText('Create an account',{exact:true}).click();
   await page.locator('form[data-act="register"]').waitFor();
-  await page.getByText('Sign in',{exact:true}).click();await email.waitFor();
+  await page.locator('.auth-switch').getByText('Sign in',{exact:true}).click();await email.waitFor();
   assert.deepEqual(errors,[],'login/recovery/register transitions must render without form errors');
 
   signedIn=true;
   await page.goto(origin+'/?lang=en#/capture');
   await page.reload(); // Hash-only navigation does not rerun backend session bootstrap.
-  await page.getByRole('button',{name:'Sign out of this app',exact:true}).first().click();
+  const header=page.locator('header[data-studio-header="u04"]');
+  await header.locator('[data-studio-focus="Profile & AI"][aria-haspopup]').click();
+  await header.getByRole('button',{name:'Sign out of this app',exact:true}).click();
   await email.waitFor();assert.equal(new URL(page.url()).hash,'#/login');
   assert.equal(signedIn,false);assert.equal(logouts,['desktop','tablet','mobile'].indexOf(size)+1);
   assert.deepEqual(errors,[],'confirmed logout must render the common sign-in choices');

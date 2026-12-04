@@ -39,24 +39,9 @@ a{color:inherit}
 .hidden{display:none !important}
 
 /* ============================ APP SHELL ============================ */
-.app-shell{display:grid;grid-template-columns:208px 1fr 300px;height:100vh;overflow:hidden}
-
-/* left rail */
-.rail{background:var(--green);color:#EaF1Ec;padding:18px 14px;display:flex;flex-direction:column;gap:4px;overflow:auto}
+.app-shell{display:grid;grid-template-columns:minmax(0,1fr) 300px;min-height:70vh}
 .brand{font-family:var(--display);font-weight:800;font-size:20px;color:#fff;letter-spacing:.01em;line-height:1.05;margin-bottom:2px}
 .brand small{display:block;font-family:var(--body);font-weight:500;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#9CBBAE;margin-top:5px}
-.nav-i{display:flex;align-items:center;gap:10px;padding:10px 11px;border-radius:10px;color:#CBDCD3;font-weight:600;cursor:pointer;transition:.18s;font-size:13px;border:0;background:transparent;text-align:left;width:100%}
-.nav-i svg{width:16px;height:16px;flex:none}
-.nav-i:hover{background:rgba(255,255,255,.07);color:#fff}
-.nav-i.on{background:#fff;color:var(--green)}
-.rail .spacer{flex:1}
-.me{display:flex;align-items:center;gap:9px;padding-top:12px;border-top:1px solid rgba(255,255,255,.14);margin-top:6px;cursor:pointer}
-.me .av{width:32px;height:32px;border-radius:99px;background:linear-gradient(135deg,var(--good),#D98748);display:grid;place-items:center;font-family:var(--display);font-weight:700;color:#3a2a10;font-size:14px;flex:none}
-.me b{font-size:12.5px;color:#fff;font-weight:700;display:block}
-.me span{display:block;font-size:10.5px;color:#9CBBAE}
-.rail-foot{font-size:10px;color:#7f9d90;margin-top:8px;line-height:1.5}
-.signout{margin-top:6px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:#cfe0d7;border-radius:9px;padding:7px;font-size:11.5px;font-weight:700;cursor:pointer}
-.signout:hover{background:rgba(255,255,255,.16)}
 
 /* center column */
 .main{padding:20px 22px;overflow:auto;background:var(--paper)}
@@ -253,16 +238,6 @@ a{color:inherit}
 .style-lang:focus{outline:none;border-color:var(--green-2)}
 .style-loading{font-size:12px;color:var(--ink-soft)}
 .style-lead{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-soft)}
-
-/* UI language switcher */
-.lang-switch{font-family:inherit;font-size:13px;font-weight:600;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:9px;padding:7px 9px;cursor:pointer}
-.lang-switch:focus{outline:none;border-color:var(--green-2)}
-.lang-switch.compact{font-size:12px;padding:6px 8px}
-.rail .lang-switch{width:100%;margin-bottom:8px}
-.rail-foot{margin-top:6px}
-.mobile-top-right,.land-top-right{display:flex;align-items:center;gap:8px}
-/* RTL baseline — document-level dir="rtl" flips the page; keep the rail/nav sane */
-[dir="rtl"] .rail{border-left:0;border-right:1px solid var(--line)}
 [dir="rtl"] .side{border-left:0;border-right:1px solid var(--line)}
 .style-lead b{color:var(--green);font-family:var(--display);font-size:12.5px;font-weight:700}
 .style-chips{display:flex;flex-wrap:wrap;gap:7px}
@@ -309,16 +284,10 @@ a{color:inherit}
 .toast{background:var(--ink);color:#fff;border-radius:11px;padding:11px 16px;font-size:13px;font-weight:600;box-shadow:var(--shadow);animation:rise .3s}
 .toast.err{background:var(--care)}
 .toast.ok{background:var(--green)}
-
-/* phone-style location bar (mobile header) */
-.mobile-top{display:none}
 .locbar{margin:0 0 12px;background:var(--card);border:1px solid var(--line);border-radius:13px;padding:9px 12px;display:flex;align-items:center;gap:9px;box-shadow:var(--shadow-sm)}
 .locbar .gps{width:32px;height:32px;border-radius:9px;background:var(--green-tint);display:grid;place-items:center;flex:none}
 .locbar b{font-size:12.5px;font-family:var(--display);font-weight:700;display:block}
 .locbar span{font-size:10.5px;color:var(--ink-soft)}
-
-/* mobile bottom nav + FAB (only shown on small screens) */
-.pnav{display:none}
 .fab{display:none}
 
 @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
@@ -331,27 +300,14 @@ a{color:inherit}
 /* ============================ RESPONSIVE ============================ */
 @media(max-width:960px){
   .app-shell{grid-template-columns:1fr;height:auto;min-height:100vh}
-  .rail{display:none}
   .side{display:none}
   .main{padding:14px 14px 90px;min-height:100vh}
-  .mobile-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
-  .mobile-top .brand{font-size:18px;color:var(--green)}
-  .mobile-top .brand small{color:var(--green-2)}
   .feed{grid-template-columns:1fr;max-width:560px;margin:0 auto}
-  .pnav{display:flex;position:fixed;bottom:0;left:0;right:0;height:64px;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-top:1px solid var(--line);align-items:center;justify-content:space-around;padding:0 8px 6px;z-index:50}
-  .pnav button{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:9.5px;font-weight:700;color:var(--ink-soft);background:none;border:0;cursor:pointer}
-  .pnav button.on{color:var(--green)}
-  .pnav button svg{width:20px;height:20px}
   .fab{display:grid;place-items:center;position:fixed;bottom:38px;left:50%;transform:translateX(-50%);width:58px;height:58px;border-radius:99px;background:linear-gradient(150deg,var(--good),#d4842c);box-shadow:0 10px 22px -8px rgba(192,97,58,.7);z-index:51;border:4px solid var(--paper);cursor:pointer}
 }
 
 /* ============================ landing (anonymous) ============================ */
 .landing{max-width:1080px;margin:0 auto;padding:0 20px 60px}
-.land-top{display:flex;align-items:center;justify-content:space-between;padding:18px 2px 10px;position:sticky;top:0;background:linear-gradient(var(--paper) 70%,transparent);z-index:20}
-/* The base .brand is white (for the dark rail); on the light landing/auth header it must be
-   dark or it vanishes on the light background. */
-.land-top .brand{cursor:pointer;color:var(--green)}
-.land-top .brand small{color:var(--green-2)}
 .land-login{width:auto;padding:9px 18px}
 .btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
 .btn.ghost:hover{border-color:var(--green-2)}
@@ -465,7 +421,6 @@ a{color:inherit}
 /* Frost the main surfaces (blur whatever sits behind, add a glassy rim + top highlight) */
 :root[data-theme="glass"] .card,
 :root[data-theme="glass"] .panel,
-:root[data-theme="glass"] .rail,
 :root[data-theme="glass"] .side,
 :root[data-theme="glass"] .map-card,
 :root[data-theme="glass"] .post,
@@ -474,9 +429,6 @@ a{color:inherit}
 :root[data-theme="glass"] .auth-card,
 :root[data-theme="glass"] .locbar,
 :root[data-theme="glass"] .capture-cta,
-:root[data-theme="glass"] .mobile-top,
-:root[data-theme="glass"] .land-top,
-:root[data-theme="glass"] .pnav,
 :root[data-theme="glass"] .suggest,
 :root[data-theme="glass"] .ai-preview,
 :root[data-theme="glass"] .modal-locked,
@@ -493,10 +445,8 @@ a{color:inherit}
 :root[data-theme="glass"] .pill,
 :root[data-theme="glass"] .rbtn,
 :root[data-theme="glass"] .seg,
-:root[data-theme="glass"] .lang-switch,
 :root[data-theme="glass"] .style-lang,
 :root[data-theme="glass"] .style-chip,
-:root[data-theme="glass"] .theme-toggle,
 :root[data-theme="glass"] .btn.ghost,
 :root[data-theme="glass"] .btn.google{
   background:rgba(255,255,255,.5);
@@ -510,12 +460,6 @@ a{color:inherit}
 :root[data-theme="glass"] .field textarea:focus{background:rgba(255,255,255,.78)}
 /* Frosted dim behind the popup */
 :root[data-theme="glass"] .modal-overlay{background:rgba(38,40,60,.34);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
-
-/* theme toggle button (shares the row with the language switcher) */
-.theme-toggle{font-size:15px;line-height:1;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:9px;padding:6px 9px;cursor:pointer}
-.theme-toggle:focus{outline:none;border-color:var(--green-2)}
-.theme-toggle.compact{padding:5px 8px;font-size:14px}
-.rail .theme-toggle{width:100%}
 
 /* ============================================================ *
  *  优城美市 enhancements (docs/redesign-youcheng-meishi.md)     *
@@ -616,7 +560,6 @@ a{color:inherit}
 /* cartoon avatars (③) */
 .av.cartoon{padding:0!important;background:none!important;overflow:hidden;border-radius:12px;display:grid;place-items:center}
 .av.cartoon svg{display:block;width:100%;height:100%}
-.me .av.cartoon{width:40px;height:40px;border-radius:12px}
 .comment .av.cartoon{width:30px;height:30px;border-radius:9px}
 .avatar-edit{display:flex;gap:14px;align-items:center;margin-bottom:6px}
 .av.cartoon.big{width:72px;height:72px;border-radius:16px;flex:none}
@@ -684,13 +627,20 @@ a{color:inherit}
 
 /* Reserve layout space for the centrally rendered footer, not its appearance. */
 @media(min-width:961px){
-  body:has(> #app > .app-shell){display:grid;grid-template-rows:minmax(0,1fr) auto}
+  
   #app:has(> .app-shell){min-height:0}
-  #app > .app-shell{height:100%}
-}
-@media(max-width:960px){
-  #app:has(> .pnav) + #studio-footer-host{margin-bottom:100px}
+  
 }
 
+
 /* Keep the common account control visible in the compact signed-in header. */
-@media(max-width:960px){.mobile-top{gap:8px;align-items:flex-start}.mobile-top-right{min-width:0}.mobile-top-right{flex-wrap:wrap;justify-content:flex-end}.mobile-top .studio-account-host{display:inline-flex;flex-shrink:0}.mobile-top-right .lang-switch.compact{max-width:85px}}
+@media(max-width:960px){}
+
+/* Native layout adapts around the canonical header; no copied header styles. */
+body{min-height:100vh;display:flex;flex-direction:column}
+#app{flex:1;min-width:0}.main{min-width:0}
+@media(max-width:960px){.app-shell{grid-template-columns:minmax(0,1fr)}.main{min-height:70vh;padding-bottom:90px}.fab{inset-inline-start:auto;left:auto;right:18px;bottom:22px;transform:none}}
+dialog.modal-overlay{width:100%;max-width:none;height:100%;max-height:none;border:0;margin:0}
+dialog.modal-overlay:not([open]){display:none}
+dialog.modal-overlay .modal{max-height:calc(100dvh - 32px);overflow:auto}
+dialog.modal-overlay .modal-x{min-width:44px;min-height:44px;flex-shrink:0}

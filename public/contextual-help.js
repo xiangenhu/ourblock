@@ -87,6 +87,10 @@
   border:1px solid rgba(0,0,0,.18);color:#231708;width:24px;height:22px;padding:0;border-radius:6px;
   font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;}
 #cx-help-card .cxh-close{font-size:18px;}
+#cx-help-card .cxh-head{flex-wrap:wrap}
+#cx-help-card .cxh-head-actions{margin-inline-start:auto;flex-wrap:wrap}
+#cx-help-card .cxh-head-actions button{min-width:44px;min-height:44px}
+#cx-help-card .cxh-title{min-width:100px}
 
 #cx-help-card .cxh-tts-row{display:flex;justify-content:flex-end;margin-top:6px;padding-top:6px;
   border-top:1px dashed rgba(130,100,40,.22);}
@@ -831,17 +835,24 @@
     void state.card.offsetHeight;
     requestAnimationFrame(() => {
       state.card.classList.add('open');
+      if(studioReturnFocus)state.card.querySelector('#cxh-close')?.focus();
       if (event && typeof event.clientX === 'number') positionCardNear(event.clientX, event.clientY);
       else positionCardNear(null, null);
     });
     if (opts && opts.autoFirst) submit(t('What is this, and what can I do here?'));
   }
 
+  let studioReturnFocus=false;
   function closeCard() {
     if (!state.card) return;
     stopSpeakAudio();
     state.card.classList.remove('open');
     state.cooldownUntil = Date.now() + COOLDOWN_AFTER_DISMISS_MS;
+    if(studioReturnFocus){
+      const root=document.getElementById('studio-header-host')?.shadowRoot;
+      (root?.querySelector('[data-studio-focus="Help"]')||root?.querySelector('.studio-identity'))?.focus();
+      studioReturnFocus=false;
+    }
   }
 
   // ─── TTS (optional) ─────────────────────────────────────────────────────
@@ -993,7 +1004,7 @@
   let shiftSequenceBroken = false;
   function onKey(e) {
     if (e.key === 'Escape' && isCardOpen()) closeCard();
-    if (e.key === 'Shift' && !e.repeat) {
+    if (!window.__ourblockCentralHeader && e.key === 'Shift' && !e.repeat) {
       const now = Date.now();
       if (!shiftSequenceBroken && lastShiftDownAt && (now - lastShiftDownAt) < DOUBLE_TAP_WINDOW_MS) {
         e.preventDefault(); e.stopPropagation();
@@ -1014,7 +1025,7 @@
   // ─── Boot ───────────────────────────────────────────────────────────────
   function boot() {
     injectStyles();
-    buildChip();
+    if(!window.__ourblockCentralHeader)buildChip();
     window.addEventListener('i18n:languagechange', () => {
       stopSpeakAudio();
       if (state.chip && window.I18n && I18n.applyTo) I18n.applyTo(state.chip);
@@ -1028,11 +1039,21 @@
     document.addEventListener('keydown', onKey, true);
     fetchConfig();
     window.contextualHelp = {
-      open: () => openCardAt(null, { manual: true }),
+      open: options => {
+        studioReturnFocus=!!options?.studioContext;
+        openCardAt(null,{manual:true});
+        if(options?.studioContext){
+          state.lastViewName=options.studioContext.page;
+          state.lastLocationKey='loc:studio-header';
+          state.lastElementSnippet='';state.lastNearestHeading='';
+          renderContextChip();
+        }
+      },
       openAt: (x, y) => openCardAt({ target: document.elementFromPoint(x, y) || document.body, clientX: x, clientY: y }, { autoFirst: true }),
       close: closeCard,
       state: () => ({ ...state, card: !!state.card, chip: !!state.chip }),
     };
+    window.dispatchEvent(new Event('ourblock:help-ready'));
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

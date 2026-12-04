@@ -55,6 +55,7 @@ test('common capability panel loads live backend metadata without reading creden
   })});
   await flush();assert.deepEqual(reads,['/api/studio/config']);
   assert.equal(options.capacityOnly,true);assert.equal(options.appModels,undefined);
+  assert.equal(options.launcher,false);
   assert.match((await options.account.load()).message,/Owner.*owner@example.org.*Admin/);
   assert.deepEqual(await options.genai.load(),{configured:true,linked:false,providers:[]});
   binding.destroy();binding.destroy();assert.equal(destroyed,1);
@@ -91,12 +92,9 @@ test('leaving workspace cancels late SDK load and late sign-in navigation',async
   await flush();const connecting=options.genai.connect();binding.destroy();finish({loginUrl:'/api/auth/google/start'});await connecting;
   assert.equal(navigations,0);
 });
-test('SDK failure offers explicit retry and then mounts the common dialog',async()=>{
-  let attempts=0,mounted=0,retry;
-  const host={isConnected:true,ownerDocument:{createElement(){return {};}},replaceChildren(node){retry=node;}};
-  const binding=bindAccountLauncher(host,{api:{get:async()=>({enabled:false})},win:{},load:async()=>{
-    if(++attempts===1)throw Error('offline');return {mountAccountLauncher(){mounted++;return {destroy(){}};},openGenAISetup(){}};
-  }});
-  await flush();assert.equal(retry.textContent,'Profile & AI — Retry');
-  retry.onclick();await flush();assert.equal(mounted,1);binding.destroy();
+test('SDK failure reports unavailable without creating another Profile launcher',async()=>{
+  let ready='pending';
+  const host={isConnected:true,replaceChildren(){throw Error('No duplicate launcher may be rendered');}};
+  const binding=bindAccountLauncher(host,{api:{get:async()=>({enabled:false})},win:{},onReady:value=>{ready=value;},load:async()=>{throw Error('offline');}});
+  await flush();assert.equal(ready,null);binding.destroy();
 });

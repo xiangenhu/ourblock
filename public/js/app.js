@@ -1,4 +1,6 @@
 import { bindAccountLauncher } from './studio-account.js';
+import { bindHeader, restoreHeaderFocus } from './studio-header.js';
+import { bindFooter } from './studio-binding.js';
 import { bindGoogleSignIn } from './studio-login.js';
 import { api } from './api.js';
 import { h, esc, timeAgo, dist, toast, ICONS } from './ui.js';
@@ -136,6 +138,7 @@ async function boot() {
   try {
     const { user,studioBound } = await api.get('/api/auth/me');
     state.user = user;
+    state.studioBound = studioBound === true;
     sessionStatus=user?'authenticated':'anonymous';
     if(studioBound || !user)api.clearToken();
   } catch { /* Unknown local status must never trigger an automatic SSO loop. */ }
@@ -149,19 +152,11 @@ async function boot() {
       }
     } catch { /* Common manual sign-in remains available during SDK/gateway outages. */ }
   }
+  commonHeader=await bindHeader({read:headerConfiguration});
   window.addEventListener('hashchange', routeFromHash);
   routeFromHash();
-}
-
-/** A compact UI-language <select>; switching re-renders the whole app in the new language. */
-function langSwitcher(cls = '') {
-  const sel = h(`<select class="lang-switch ${cls}" aria-label="${esc(t('Language'))}"></select>`);
-  UI_LANGS_META.forEach((l) => sel.appendChild(h(`<option value="${l.code}">${esc(l.label)}</option>`)));
-  sel.value = currentUiLang();
-  // routeFromHash() re-renders the CURRENT view for both anonymous (landing/auth) and
-  // logged-in (shell) states; render() alone only rebuilds the logged-in shell.
-  sel.onchange = async () => { await setUiLang(sel.value); routeFromHash(); };
-  return sel;
+  const footer=await bindFooter(document,window);
+  window.addEventListener('pagehide',event=>{if(!event.persisted){commonHeader?.destroy();accountBinding?.destroy();footer?.destroy();}});
 }
 
 /* Theme: 'glass' (liquid glass, default) or 'light'. Applied as <html data-theme>; it's pure
@@ -175,25 +170,33 @@ function applyTheme(theme) {
   else document.documentElement.setAttribute('data-theme', 'glass');
   try { localStorage.setItem('ob.theme', theme); } catch { /* private mode */ }
 }
-function themeToggle(cls = '') {
-  const btn = h(`<button class="theme-toggle ${cls}" type="button"></button>`);
-  const paint = () => {
-    const glass = currentTheme() === 'glass';
-    btn.textContent = glass ? '🪟' : '☀️';
-    btn.title = glass ? t('Liquid glass theme — tap for light') : t('Light theme — tap for glass');
-  };
-  paint();
-  btn.onclick = () => { applyTheme(currentTheme() === 'glass' ? 'light' : 'glass'); paint(); };
-  return btn;
+let commonHeader, accountBinding, accountUserId, profileController;
+function syncCommonHeader(){
+  if(accountUserId!==state.user?.id){
+    accountBinding?.destroy();accountBinding=null;profileController=null;accountUserId=state.user?.id;
+    if(state.user)accountBinding=bindAccountLauncher(document.getElementById('studio-account-service'),{api,t,launcher:false,onReady(controller){profileController=controller;commonHeader?.update();}});
+  }
+  commonHeader?.update();
+}
+function headerConfiguration(){
+  const seg=location.hash.replace(/^#\/?/,'').split(/[/?]/)[0];
+  const page=['near','good','care','impact','community','capture','post','share','login','auth'].includes(seg)?seg:'home';
+  const navigation=state.user?NAV.map(n=>({id:n.key,label:t(n.label),active:state.view===n.key,href:'/#/'+n.key})):[];
+  if(state.user)navigation.push({id:'capture',label:t('New observation'),active:state.view==='capture',href:'/#/capture'});
+  return {user:state.user,studioBound:state.studioBound===true,page,t,navigation,language:currentUiLang(),languages:UI_LANGS_META.map(l=>({value:l.code,label:l.label})),
+    changeLanguage:async value=>{await setUiLang(value);routeFromHash();},
+    theme:currentTheme(),themes:[{value:'light',label:t('Light')},{value:'glass',label:t('Liquid glass')}],
+    changeTheme:value=>{applyTheme(value);commonHeader?.update();},
+    home:()=>go(''),signIn:()=>go('login'),account:openAccount,profile:profileController,signOut};
 }
 
-let activeAccountBindings = [];
 let activeGoogleBinding;
 function routeFromHash() {
   activeGoogleBinding?.destroy();
   activeGoogleBinding = null;
   const hash = location.hash.replace(/^#\/?/, '');
   const [seg, id] = hash.split('?')[0].split('/');
+  syncCommonHeader();
 
   // Anonymous visitors get a public landing page — not the login wall. They can
   // explore samples, read posts, share something good, or choose to log in.
@@ -376,24 +379,9 @@ function renderAuth() {
  * read-only post detail, and a Log in button. "Needs care" + replies need auth.
  * ========================================================================== */
 
-function anonTopBar() {
-  const bar = h(`
-    <header class="land-top">
-      <div class="brand cjk" data-home>优城美市<small>Our Block</small></div>
-      <div class="land-top-right">
-        <button class="btn primary land-login">${esc(t('Log in'))}</button>
-      </div>
-    </header>`);
-  bar.querySelector('[data-home]').onclick = () => go('');
-  bar.querySelector('.land-login').onclick = () => go('login');
-  bar.querySelector('.land-top-right').prepend(langSwitcher('compact'), themeToggle('compact'));
-  return bar;
-}
-
 async function renderLanding() {
   app.innerHTML = '';
   const wrap = h(`<div class="landing"></div>`);
-  wrap.appendChild(anonTopBar());
 
   const hero = h(`
     <section class="hero">
@@ -637,7 +625,6 @@ async function mountStyleComposer(host, { getFile, getNote, stream, fill, busy }
 function renderAnonShare() {
   app.innerHTML = '';
   const wrap = h(`<div class="landing"></div>`);
-  wrap.appendChild(anonTopBar());
 
   const view = h(`
     <section class="share-view">
@@ -825,7 +812,6 @@ function openMapPopup(p) {
 async function renderAnonPost(id) {
   app.innerHTML = '';
   const wrap = h(`<div class="landing"></div>`);
-  wrap.appendChild(anonTopBar());
   const view = h(`<section class="anon-post"><a class="back-link" data-back>‹ ${esc(t('Back to explore'))}</a><div class="slot"><div class="spinner"></div></div></section>`);
   wrap.appendChild(view);
   app.appendChild(wrap);
@@ -875,6 +861,7 @@ function anonPostCard(p, { sample, comments } = {}) {
 
 /* --------------------------------------------------------------- app shell */
 function render() {
+  syncCommonHeader();
   if (state.view === 'capture') return renderShell(captureView());
   if (state.view === 'post') return renderShell(postDetailView());
   if (state.view === 'impact') return renderShell(impactView());
@@ -883,74 +870,19 @@ function render() {
 }
 
 function renderShell(centerNode) {
-  activeAccountBindings.forEach(binding => binding.destroy());
-  activeAccountBindings = [];
   const u = state.user;
   app.innerHTML = '';
   const shell = h(`<div class="app-shell"></div>`);
-
-  // left rail
-  const rail = h(`
-    <aside class="rail">
-      <div class="brand cjk">优城美市<small>Our Block</small></div>
-      <div style="height:8px"></div>
-      <div class="nav-slot"></div>
-      <div class="spacer"></div>
-      <div class="me">
-        <div class="av cartoon">${avatarMarkup(u, 40)}</div>
-        <div><b>${esc(u.name)}</b><span>${esc(t('Lv.'))} ${u.level} ${esc(t(u.levelTitle))} · ${tf('{n} pts', { n: u.pointsEarned || 0 })}</span></div>
-      </div>
-      <div class="rail-foot"></div>
-      <button class="signout">${esc(t('Sign out of this app'))}</button>
-    </aside>`);
-  const navSlot = rail.querySelector('.nav-slot');
-  NAV.forEach((n) => {
-    const item = h(`<button class="nav-i ${state.view === n.key ? 'on' : ''}" data-help="nav-${n.key}">${ICONS[n.icon]}${esc(t(n.label))}</button>`);
-    item.onclick = () => go(n.key);
-    navSlot.appendChild(item);
-  });
-  const accountHost = h('<span class="studio-account-host"></span>');
-  rail.querySelector('.rail-foot').append(accountHost, langSwitcher(), themeToggle());
-  activeAccountBindings.push(bindAccountLauncher(accountHost, { t, api }));
-  rail.querySelector('.signout').onclick = signOut;
-  rail.querySelector('.me').onclick = openAccount;
-  rail.querySelector('.me').style.cursor = 'pointer';
-
   // center
   const main = h(`<main class="main"></main>`);
-  main.appendChild(mobileTop());
   main.appendChild(centerNode);
 
   // right side
   const side = sidePanel();
 
-  shell.append(rail, main, side);
+  shell.append(main, side);
   app.appendChild(shell);
-  app.appendChild(mobileNav());
   if (state.view !== 'capture') app.appendChild(fab());
-}
-
-function mobileTop() {
-  const bar = h(`<div class="mobile-top"><div class="brand cjk">优城美市<small>Our Block</small></div></div>`);
-  const right = h(`<div class="mobile-top-right"></div>`);
-  const out = h(`<button class="signout" style="width:auto;padding:7px 12px;background:var(--card);color:var(--ink-soft);border-color:var(--line)">${esc(t('Sign out of this app'))}</button>`);
-  out.onclick = signOut;
-  const accountHost = h('<span class="studio-account-host"></span>');
-  right.append(accountHost, langSwitcher('compact'), themeToggle('compact'), out);
-  activeAccountBindings.push(bindAccountLauncher(accountHost, { t, api }));
-  bar.appendChild(right);
-  return bar;
-}
-
-function mobileNav() {
-  const nav = h(`<nav class="pnav"></nav>`);
-  [['near', 'Map', 'near'], ['care', 'Care', 'care'], ['impact', 'Impact', 'impact'], ['community', 'Me', 'community']]
-    .forEach(([key, label, icon]) => {
-      const b = h(`<button class="${state.view === key ? 'on' : ''}">${ICONS[icon]}${esc(t(label))}</button>`);
-      b.onclick = () => go(key);
-      nav.appendChild(b);
-    });
-  return nav;
 }
 
 function fab() {
@@ -959,16 +891,16 @@ function fab() {
   return f;
 }
 
-async function signOut() {
-  try { await api.post('/api/auth/logout'); } catch(error) { toast(error.message || 'Sign-out failed. Please retry.', 'bad'); return; }
+async function signOut(scope='application') {
+  try { const result=await api.post('/api/auth/logout',{scope});if(result.ok!==true)throw Error('Sign-out was not confirmed.'); } catch(error) { toast(error.message || 'Sign-out failed. Please retry.', 'bad'); return; }
   try {
     const sdk=await import('https://oauth.skoonline.org/sdk/studio.js');
     sdk.markStudioApplicationSignOut({appId:'ourblock',confirmed:true});
   } catch { /* The server also maintains the application-only logout guard. */ }
-  activeAccountBindings.forEach(binding => binding.destroy());
-  activeAccountBindings = [];
+  accountBinding?.destroy();accountBinding=null;accountUserId=undefined;profileController=null;
   api.clearToken();
-  state.user = null;
+  state.user = null;state.studioBound=false;
+  syncCommonHeader();
   go('login');
 }
 
@@ -976,7 +908,7 @@ async function signOut() {
 function openAccount() {
   const u = state.user;
   const isGoogle = u.provider === 'google';
-  const overlay = h(`<div class="modal-overlay"></div>`);
+  const overlay = h(`<dialog class="modal-overlay" aria-label="${esc(t('Application account'))}"></dialog>`);
   const modal = h(`
     <div class="modal">
       <div class="modal-head">
@@ -1009,7 +941,8 @@ function openAccount() {
       </div>
     </div>`);
   overlay.appendChild(modal);
-  const close = () => overlay.remove();
+  const close = () => {overlay.close();overlay.remove();restoreHeaderFocus();};
+  overlay.addEventListener('cancel',event=>{event.preventDefault();close();});
   overlay.onclick = (e) => { if (e.target === overlay) close(); };
   modal.querySelector('.modal-x').onclick = close;
 
@@ -1044,6 +977,7 @@ function openAccount() {
   renderOfficialSection(modal.querySelector('.official-slot'), () => { state.user && render(); });
 
   document.body.appendChild(overlay);
+  overlay.showModal();
 }
 
 /* Official/property accounts (①) — apply as a resident, see your status, and (for admins)

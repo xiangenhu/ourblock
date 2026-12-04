@@ -20,7 +20,7 @@ export async function bindFooter(doc, win, load = loadStudio) {
   }
   try {
     sdk = await load();
-    if (typeof sdk.mountStudioFooter !== 'function') throw Error('Studio release mismatch');
+    if (typeof sdk.mountStudioFooter !== 'function') throw Error('Studio footer unavailable');
     refresh();
     win.addEventListener('i18n:languagechange', refresh);
     host.dataset.studioMount = 'ready';
@@ -29,11 +29,3 @@ export async function bindFooter(doc, win, load = loadStudio) {
     destroy();
   }
 }
-if (typeof document !== 'undefined') {
-  void bindFooter(document, window).then(binding => {
-    if (binding) window.addEventListener('pagehide', e => {
-      if (!e.persisted) binding.destroy();
-    });
-  });
-}
-

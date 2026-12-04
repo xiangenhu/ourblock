@@ -12,7 +12,8 @@ test('one persistent host, no legacy footer or old SDK, matched releases', () =>
   assert.doesNotMatch(html+app, /preview\.1/);
   assert.doesNotMatch(app+css, /land-foot/);
   assert.match(read('public/js/studio-login.js'),/\/api\/auth\/google\/start\?origin=/);
-  assert.match(css,/#app:has\(> \.pnav\) \+ #studio-footer-host\{margin-bottom:100px\}/);
+  assert.doesNotMatch(app,/mobileNav\(|mobileTop\(|langSwitcher\(|themeToggle\(/);
+  assert.match(html,/id="studio-header-host" data-studio-header-host data-studio-header-reserve/);
 });
 function fixture() {
   const host={dataset:{}}, calls=[], events=new EventTarget();
