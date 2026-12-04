@@ -1,6 +1,6 @@
 // Thin adapter for the same central Profile & AI panel used by the Studio apps.
 const loadStudio = () => import('https://oauth.skoonline.org/sdk/studio.js');
-export function bindAccountLauncher(host, { api, t = text => text, load = loadStudio, win = window } = {}) {
+export function bindAccountLauncher(host, { api, t = text => text, load = loadStudio, win = window, onReady=()=>{} } = {}) {
   let disposed = false, launcher;
   const alive = () => !disposed && host.isConnected;
   async function mount() {
@@ -16,7 +16,7 @@ export function bindAccountLauncher(host, { api, t = text => text, load = loadSt
         await sdk.openGenAISetup({handoff:result.handoff,gatewayOrigin:config.origin,t});
       };
       launcher = sdk.mountAccountLauncher(host, {
-        t, capacityOnly:true, showOverallSetup:config.enabled,
+        t, launcher:false, capacityOnly:true, showOverallSetup:config.enabled,
         account:{load:async()=>{
           const {account}=await api.get('/api/auth/settings');
           return {configured:true,message:[account.name,account.email,account.role,account.isAdmin?'Admin':''].filter(Boolean).join(' · ')};
@@ -29,14 +29,12 @@ export function bindAccountLauncher(host, { api, t = text => text, load = loadSt
           disconnect:()=>api.post('/api/studio/ai/disconnect',{})
         }
       });
+      onReady({open:()=>launcher.open()});
     } catch {
       if (!alive()) return;
-      const retry=host.ownerDocument.createElement('button');
-      retry.type='button';retry.textContent=t('Profile & AI')+' — '+t('Retry');
-      retry.onclick=()=>{retry.disabled=true;void mount();};
-      host.replaceChildren(retry);
+      onReady(null);
     }
   }
   void mount();
-  return {destroy(){if(disposed)return;disposed=true;launcher?.destroy();}};
+  return {destroy(){if(disposed)return;disposed=true;launcher?.destroy();onReady(null);}};
 }
