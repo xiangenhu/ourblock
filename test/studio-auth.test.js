@@ -78,6 +78,29 @@ test('disabled configuration never dispatches gateway requests',async()=>{
  const f=fixture(false);await assert.rejects(f.service.proxy('/services/oauth/start',{body:{}}),/not enabled/);
  assert.equal(f.calls.length,0);assert.equal((await f.service.settings('10')).configured,false);
 });
+
+test('revoked or incomplete personal selection fails closed without app-funded or gateway fallback', async () => {
+ for (const revoked of [false,true]) {
+  const f=fixture();
+  await f.service.saveGrant('10',{access_token:'synthetic-access',refresh_token:'synthetic-refresh',expires_in:3600});
+  const key=[...f.storage.data.keys()].find(path=>path.includes('/grants/'));
+  const doc=f.storage.data.get(key);
+  f.storage.data.set(key,{...doc,mode:'personal',...(revoked?{revoked:true}:{sealed:null})});
+  await assert.rejects(f.service.aiContext.run({id:'10'},()=>f.service.personalCompletion({user:'Synthetic',maxTokens:10})),{code:'AI_UNLINKED',status:409});
+  assert.equal(f.calls.length,0,'no replacement model, payer or service request');
+ }
+});
+
+test('disconnect racing with a pending selection cannot revive personal authority or choose another payer', async () => {
+ const f=fixture();
+ await f.service.saveGrant('10',{access_token:'synthetic-access',refresh_token:'synthetic-refresh',expires_in:3600});
+ await f.service.disconnect('10');
+ await f.service.setMode('10','personal'); // A late selection must not restore deleted credentials.
+ await assert.rejects(f.service.aiContext.run({id:'10'},()=>f.service.personalCompletion({user:'Synthetic',maxTokens:10})),{code:'AI_UNLINKED'});
+ assert.equal(f.calls.length,0);
+ await f.service.setMode('10','app');
+ assert.equal(await f.service.aiContext.run({id:'10'},()=>f.service.personalCompletion({user:'Synthetic'})),null,'explicit existing app mode remains available');
+});
 test('ordinary sign-out does not remove saved AI grants',async()=>{
  const f=fixture();await f.service.saveGrant('10',{access_token:'access',refresh_token:'refresh',expires_in:3600});
  const sessionStore=memory();const sessions=createStudioSessions({store:sessionStore,users:{getById:async id=>({id,role:'resident'})}});
