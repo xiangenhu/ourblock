@@ -164,7 +164,11 @@ async function personalCompletion({system,user,image,maxTokens,signal}) {
  const actor=aiContext.getStore();
  if(image||!config.sko.enabled||!actor?.id||actor.imp)return null;
  const doc=await grant(actor.id);
- if(!doc?.sealed||doc.revoked||doc.mode==='app')return null;
+ if(!doc || doc.mode==='app')return null;
+ // An explicit personal selection cannot silently change payer after a revoked
+ // grant, interrupted setup or disconnect/selection race. Only app mode opts in
+ // to the existing app-funded path.
+ if(!doc.sealed||doc.revoked)throw fault('Personal AI authorization is unavailable. Reconnect it or explicitly choose app-provided AI.',409,'AI_UNLINKED');
  const profile=await settings(actor.id);
  if(profile.selectionUnavailable||!profile.selectedProviderId)throw fault('Choose an authorized text model in Profile & AI.',409);
  const model=profile.providers.find(p=>p.id===profile.selectedProviderId);

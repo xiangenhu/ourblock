@@ -120,7 +120,7 @@ Initial evidence date: 2026-12-06T14:33:12.535491+00:00.
 - GCS generation conflicts previously accumulated abandoned `fresh` results across retries, potentially repeating background translation for another writer successful registration. Each CAS transform now resets its result; only the committed attempt can return newly registered strings. Existing translations survive retries.
 - Local tests:91 total,74 PASS,17 GCS skips,zero failures. Synthetic CAS-loss fixture proves no repeated new-string authorization. Invalid-input tests assert zero storage writes; no paid translation or cache warming performed.
 - Existing dictionaries, locale persistence, translation paths and funding are preserved. U10 remains partial pending full cache/locale/role/device and live GCS acceptance.
-- PR21 source `50b916fb8b4dd08af7c21e2797aff134801fbcfc`, merge `8bf1c42065b804cb6ae641a39fe2bb35a393d672`; Actions47670197239/47670197195 PASS; Cloud Run exact image Ready2026-12-06T16:01:08.206262Z. Seven additional browser/server hash fixtures (English/Chinese/Vietnamese/Arabic/emoji/trim/long input) passed without external calls. Live invalid-input rejection is being verified only after this exact image confirmation.
+- PR21 source `50b916fb8b4dd08af7c21e2797aff134801fbcfc`, merge `8bf1c42065b804cb6ae641a39fe2bb35a393d672`; Actions47670197239/47670197195 PASS; Cloud Run exact image Ready2026-12-06T16:01:08.206262Z. Seven additional browser/server hash fixtures (English/Chinese/Vietnamese/Arabic/emoji/trim/long input) passed without external calls. After exact image confirmation, a deliberately invalid hash returned HTTP400 with the controlled mismatch message, before registration/storage/translation. No valid source string or production record was written.
 
 ## Correction 6 — E04 / U08 and E06 / U16 error and actor privacy
 
@@ -128,4 +128,28 @@ Initial evidence date: 2026-12-06T14:33:12.535491+00:00.
 - Future xAPI actor envelopes keep the stable pseudonymous account ID and omit unnecessary display names; no historical records or stream locations are modified.
 - Mocked native provider/Studio/LRS failures and real isolated speech HTTP responses verify no body reads or synthetic-secret leakage. Actor fixture verifies names/emails are absent. Local95 tests:78 PASS,17 GCS skips,zero failures. No LRS/provider traffic, paid calls or production learning writes.
 - This does not implement automatic observation, manual feedback receipt/status or maintenance. Dedicated authorized BUG/WorkBuddy configuration remains unverified; Main is never substituted for BUG.
-- Commit/PR/CI/deployment pending; real authenticated LRS receipt acceptance remains open.
+- PR22 source `f0a6f21a722c660d134bc9de4bf194ae72623b50`, merge `506e6980ae41808518d29c9e5eecbf1ba0a69ae7`; Actions47671286871/47671286887 PASS and established Cloud Build deploy check succeeded. Public health remains200/no-store. Fresh Cloud Run metadata re-read did not complete reliably; exact post-release metadata confirmation and real authenticated LRS receipt acceptance remain open. No intentional production upstream errors or LRS writes were generated.
+
+## Correction 7 — E03 / U07 revoked personal selection fails closed
+
+- An explicit personal selection with a revoked or incomplete grant previously returned null, allowing the caller to use app-funded AI. It now raises AI_UNLINKED409 before any gateway/provider request.
+- A disconnect followed by a late selection update cannot revive authorization or silently switch payer. Explicit existing app mode remains available; no existing sponsorship, keys or quotas are changed.
+- Local97 tests:80 PASS,17 GCS skips,zero failures. Synthetic revoked/incomplete grant and disconnect/selection race tests assert zero outbound calls. Live consenting-account behavior is pending the requested synthetic account.
+- Commit/PR/CI/deployment pending.
+
+## Remaining per-project acceptance and decisions
+
+| Group | Remaining gate | Boundary / next concrete action |
+|---|---|---|
+| E01 / U01,U04,U05 | Partial | Public header/footer/native/browser fixtures and framing verified as recorded; full live directory/contrast/theme/authenticated-role acceptance remains. Retain the central engine and native civic interface. |
+| E02 / U02,U03,U12,U13 | Partial | Existing PKCE/session/account preservation and negative synthetic fixtures pass. An existing synthetic Studio account identifier was requested for actual authenticated callback/SSO/admin/SMTP acceptance. Do not use real resident data or send test mail. |
+| E02 / U14 | Implementation required | No full synthetic-role sandbox is present. Central source searches found presentation/standards documentation, not a verified backend role-test protocol. A shared actor/effective-role/isolation contract is needed before wiring an app adapter; do not create a parallel impersonation mechanism or grant real privileges. |
+| E03 / U06,U07 | Partial | Central createAppAIProfiles exists as an unmounted backend repository module requiring trusted authority/model/consent adapters; the modal adapter exists. A consumable shared backend integration and dated exact-model compatibility authority must be reconciled with the no-vendoring rule before app integration. The existing personal direct-export protocol exists, but cannot export shared hosted keys or replace delegated budgets. No new funded/direct entitlement is activated. |
+| E04 / U08,U09,U17 | Implementation / external dependencies | Safe error projection is improved; automatic observation and report/status adapters remain. Main LRS is configured, but dedicated BUG and WorkBuddy bindings/authorized receipts are not verified. Do not invent routes, substitute Main, or start a duplicate maintenance schedule. |
+| E05 / U10,U11 | Partial | Native content hashes/CAS integrity, locale/help browser fixtures pass. Full cross-device GCS cache and authenticated-role acceptance remains; no paid cache warming performed. |
+| E06 / U15,U16 | Partial | Existing generation-pinned GCS/CAS and stable account namespace are retained; Main xAPI actor/error privacy is corrected. Live isolated GCS permissions/concurrency/rollback and dedicated-stream receipt tests require authorized resource/test context. No resource migration or IAM changes. |
+| E07 / U18 | External dependency | No verified app-scoped delegated Studio budget/subscription authority. Preserve existing app funding; sandbox checkout/quota acceptance cannot be invented from a public manifest. |
+| E08 / U19,U20 | Partial / N/A | Authoritative tracker updated with all20 independent classifications, source/PR/deployment evidence. Active membership remains47; no candidate, graduation, federation, transfer or retirement activated. |
+| E09 | Specification gap | Main0858fe1823dbbe9bdd6059d1b2a6fd70e32c76d9 has E01–E08 recovered sources only. PR1 nine-group drafts conflict with the recovered mapping. Require a published reconciled E09 definition; do not infer its requirements. |
+
+These are per-gate findings, not a global BLOCKED application status. Source/test/merge/deployment/public runtime/private acceptance remain separate. No full U01–U20 completion is asserted.
