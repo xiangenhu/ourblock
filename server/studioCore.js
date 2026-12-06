@@ -173,7 +173,7 @@ async function personalCompletion({system,user,image,maxTokens,signal}) {
   connection:model.id,requestId:new Date().toISOString().slice(0,7)+'_'+randomUUID(),
   messages:[{role:'system',content:system},{role:'user',content:user}],maxTokens:maxTokens||2000
  }});
- return {text:result.content,provider:'sko:'+model.source,model:model.model,usage:{prompt:result.usage?.inputTokens??result.usage?.prompt_tokens,completion:result.usage?.outputTokens??result.usage?.completion_tokens}};
+ return {text:result.content,provider:'sko:'+model.source,model:model.model,usage:{prompt_tokens:result.usage?.inputTokens??result.usage?.prompt_tokens,completion_tokens:result.usage?.outputTokens??result.usage?.completion_tokens,total_tokens:result.usage?.totalTokens??result.usage?.total_tokens}};
 }
 // User IDs supplied to callLLM cannot select another person's paid grant.
 async function withAIContext(req,res,next) {

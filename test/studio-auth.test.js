@@ -4,6 +4,20 @@ import {createHash} from 'node:crypto';
 import {createStudioService} from '../server/studioCore.js';
 import {createStudioSessions} from '../server/studioSessionCore.js';
 const clone = value => value == null ? value : structuredClone(value);
+test('personal completion projects gateway token measurements into canonical accounting fields', async () => {
+ const f=fixture();
+ const service=createStudioService({config:f.config,storage:f.storage,fetchImpl:async url=>{
+  let payload;
+  if(url.endsWith('/v1/connections'))payload={connections:[{id:'fixture-model',provider:'openai',model:'fixture',capability:'text'}],defaults:{text:'fixture-model'}};
+  else if(url.endsWith('/v1/chat/completions'))payload={content:'Synthetic reply',usage:{inputTokens:12,outputTokens:3,totalTokens:15}};
+  else throw Error('unexpected network path');
+  return {ok:true,json:async()=>payload};
+ }});
+ await service.saveGrant('10',{access_token:'synthetic-access',refresh_token:'synthetic-refresh',expires_in:3600});
+ const result=await service.aiContext.run({id:'10'},()=>service.personalCompletion({system:'Synthetic',user:'Fixture',maxTokens:30}));
+ assert.deepEqual(result.usage,{prompt_tokens:12,completion_tokens:3,total_tokens:15});
+ assert.doesNotMatch(JSON.stringify(result),/synthetic-access|synthetic-refresh/);
+});
 function memory() {
  const data = new Map();
  const key = parts => Array.isArray(parts) ? parts.join('/') : parts;

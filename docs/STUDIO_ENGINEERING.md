@@ -105,4 +105,11 @@ Initial evidence date: 2026-12-06T14:33:12.535491+00:00.
 - Independently validated the manifest using Python jsonschema against the live central Draft7 schema. Source/negative HTTP tests: 84 total, 67 PASS, 17 GCS skips, zero failures; no paid calls. Admin manifest changes use the existing repository review/CI/rollback workflow.
 - Existing central login/profile, current model selections and funding remain intact. U06/U07 remain PARTIAL: independent persistent capability/tier selections, verified user-authorized direct execution, all-mode entitlement enforcement and authenticated acceptance are not implemented by a public manifest.
 - Verified gateway direct personal execution contract exists (`genai/docs/DIRECT_EXECUTION.md`, reference main5677b0ecd4b357ec7f1bbee80b32b712798e6c40). Hosted shared keys are explicitly not exportable without delegated budget enforcement. Do not claim that absent credentials or a manifest create a supported Studio-funded direct service. Do not copy a common SDK/engine into this app to evade the central-architecture constraint.
-- Commit/PR/CI/deployment/live hash verification pending.
+- PR19 source `6232c40a5ca4271ce97216fdcac2231d576d06b3`, merge `301608870451bdaac0eb53973e545b037d76353b`; Actions47669292513 and47669292550 PASS; Cloud Build71e1862d-1b28-49de-a132-c0ab269a4183 succeeded. Live requirements endpoint returned HTTP200 with the exact manifest hash and all three operations. No live inference or new consent was exercised.
+
+## Correction 4 — E03 / U07 token measurement integrity
+
+- Personal completion returned `prompt`/`completion` while accounting expected `prompt_tokens`/`completion_tokens`, silently accumulating zero. The adapter now projects canonical measured fields; the accumulator also accepts the existing legacy and gateway conventions.
+- Missing, partial or invalid usage is explicitly unknown. Known numeric totals accumulate only measured counts; per-account/model unknown-coverage counters distinguish missing reports from true reported zero. Provider-reported totals are preserved, including additional reasoning-token usage. No historical user records are rewritten and no savings are claimed.
+- Mocked personal-completion adapter test plus normalization/rollup tests: 88 total, 71 PASS, 17 GCS-dependent skips, zero failures. No provider calls, paid benchmarks, prompt storage or production usage writes.
+- Commit/PR/CI/deployment pending. Production accounting mutation remains untested without an authorized synthetic inference context.
