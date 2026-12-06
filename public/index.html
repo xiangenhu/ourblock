@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="/css/styles.css">
 <!-- Apply the saved theme before first paint to avoid a flash. Default: liquid glass. -->
-<script>try{var th=localStorage.getItem('ob.theme')||'glass';if(th!=='light')document.documentElement.setAttribute('data-theme','glass');}catch(e){document.documentElement.setAttribute('data-theme','glass');}</script>
+<script>try{var th=localStorage.getItem('ob.theme');if(!['light','dark','system','glass'].includes(th))th='glass';var root=document.documentElement;if(th==='glass')root.setAttribute('data-theme','glass');root.setAttribute('data-studio-theme',th==='glass'?'light':th);root.setAttribute('data-mode',th==='dark'||th==='system'&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','glass');document.documentElement.setAttribute('data-studio-theme','light');}</script>
 <link rel="stylesheet" href="https://oauth.skoonline.org/sdk/studio.css">
 </head>
 <body>

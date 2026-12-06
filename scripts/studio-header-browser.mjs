@@ -47,6 +47,18 @@ try{
   assert.equal(await title.inputValue(),'An observation kept in this workspace','Help must preserve capture draft');
   console.log('STEP '+'appearance'+' '+width);
   const theme=header.locator('[data-studio-focus="Appearance"]');await theme.click();await header.getByRole('combobox').selectOption('light');assert.equal(await page.evaluate(()=>localStorage.getItem('ob.theme')),'light');
+  await theme.click();await header.getByRole('combobox').selectOption('dark');
+  assert.equal(await page.locator('html').getAttribute('data-mode'),'dark');
+  const inputColors=await title.evaluate(node=>({fg:getComputedStyle(node).color,bg:getComputedStyle(node).backgroundColor}));
+  const luminance=color=>{const rgb=color.match(/[\d.]+/g).slice(0,3).map(Number).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;});return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;};
+  const a=luminance(inputColors.fg),b=luminance(inputColors.bg),inputContrast=(Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+  assert(inputContrast>=4.5,'native dark input text contrast');
+  await page.screenshot({path:'u04-native-evidence/'+width+'-dark.png',fullPage:true});
+  await theme.click();await header.getByRole('combobox').selectOption('system');
+  await page.emulateMedia({colorScheme:'dark'});await page.waitForFunction(()=>document.documentElement.dataset.mode==='dark');
+  await page.emulateMedia({colorScheme:'light'});await page.waitForFunction(()=>document.documentElement.dataset.mode==='light');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('ob.theme')),'system');
+  assert.equal(await title.inputValue(),'An observation kept in this workspace','Appearance and OS changes preserve the native draft');
   await theme.click();await header.getByRole('combobox').selectOption('glass');assert.equal(await page.locator('html').getAttribute('data-theme'),'glass');
   console.log('STEP '+'profile'+' '+width);
   const profile=header.locator('[data-studio-focus="Profile & AI"][aria-haspopup]');await profile.click();
@@ -78,7 +90,7 @@ try{
   await page.screenshot({path:'u04-native-evidence/'+width+'.png',fullPage:true});
   assert.deepEqual(errors,[]);assert.deepEqual(paid,[]);
   for(const route of ['/factsheet.html','/teasers/about.html']){await page.goto(origin+route);assert.equal(await page.locator('header[data-studio-header="u04"]').count(),0);}
-  console.log(JSON.stringify({width,status:'PASS',identity:'synthetic API only',language:'native hash dictionary',themes:['light','glass'],help:'click and Double Shift; input ignored; focus restored',capabilities:['text'],paidCalls:0}));await context.close();
+  console.log(JSON.stringify({width,status:'PASS',identity:'synthetic API only',language:'native hash dictionary',themes:['light','dark','system','glass'],inputContrast,systemChange:'PASS',draftPreserved:true,help:'click and Double Shift; input ignored; focus restored',capabilities:['text'],paidCalls:0}));await context.close();
  }
  assert.deepEqual(logouts,['application','application','application','application']);
 }finally{await browser.close();await new Promise(r=>server.close(r));}
