@@ -71,7 +71,12 @@ Initial evidence date: 2026-12-06T14:33:12.535491+00:00.
 - Existing /api/health remains shallow by default; any deep parameter requires existing server-side administrator authorization before storage or AI diagnostics.
 - Tests exercise shallow endpoints and every deep-query spelling; outbound calls fail the fixture.
 - Local result after change: 78 tests, 61 pass, 17 GCS integration skips, zero failures.
-- Commit, PR, CI, deployment and live verification: pending; source test success is not production acceptance.
+- PR16 https://github.com/xiangenhu/ourblock/pull/16; source commit `568a3e99f8a302d083d688dde11310af14744a71`; merge `3aae1cfb8e04a213c50ef2adb11be3b89e13f430`.
+- Both exact-head Actions workflows passed: 47661575459 and 47661575488 (unit plus synthetic desktop/tablet/mobile and native four-width UI regressions).
+- Established Cloud Build `6a57b60b-d26f-4b65-a546-e7f460a2a50c` succeeded; Cloud Run Ready at 2026-12-06T14:35:58.279460Z with the exact merged image tag.
+- Live `/api/health` returns 200 JSON/no-store; anonymous `/api/health?deep=1` returns 401. No paid probe was run.
+- `/healthz` still receives Google's branded HTML 404 on both service/custom domains after deployment. This is consistent with Google Frontend reserved-z-path behavior (Google issue 554732235). Use `/health` for public monitoring; retain `/healthz` as a container alias. Public `/health` acceptance pending this follow-up deployment.
+- Local Chromium executable is incomplete; local browser execution could not start. Actual Actions Chromium regressions passed; no local browser pass claimed.
 
 ## Engineering queue
 

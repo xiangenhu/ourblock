@@ -26,7 +26,9 @@ const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 
 const app = express();
 app.set('trust proxy', true); // Cloud Run sits behind a proxy — needed for real client IPs (rate limiting)
-app.get('/healthz', liveness);
+// Public Cloud Run requests to paths ending in z can be intercepted by Google.
+// Use /health for external monitoring; retain /healthz for container probes.
+app.get(['/health', '/healthz'], liveness);
 app.use(express.json({ limit: '2mb' }));
 app.use(cookieParser());
 app.use(attachUser);

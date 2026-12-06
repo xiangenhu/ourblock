@@ -5,7 +5,7 @@ import healthRouter, { liveness } from '../server/routes/health.js';
 
 test('public liveness and shallow diagnostics never call external services; deep checks require auth', async () => {
   const app = express();
-  app.get('/healthz', liveness);
+  app.get(['/health', '/healthz'], liveness);
   app.use('/api/health', healthRouter);
   const server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
@@ -18,7 +18,7 @@ test('public liveness and shallow diagnostics never call external services; deep
     return originalFetch(url, options);
   };
   try {
-    for (const url of ['/healthz', '/healthz?deep=1', '/api/health']) {
+    for (const url of ['/health', '/health?deep=1', '/healthz', '/healthz?deep=1', '/api/health']) {
       const res = await fetch(base + url);
       assert.equal(res.status, 200);
       assert.match(res.headers.get('content-type'), /application\/json/);
@@ -30,7 +30,7 @@ test('public liveness and shallow diagnostics never call external services; deep
       assert.equal(res.status, 401);
       assert.deepEqual(await res.json(), { error: 'Sign in to do that.' });
     }
-    assert.equal(calls.length, 7);
+    assert.equal(calls.length, 9);
   } finally {
     globalThis.fetch = originalFetch;
     await new Promise(resolve => server.close(resolve));
