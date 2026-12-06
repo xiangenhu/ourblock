@@ -21,7 +21,6 @@ function actor(user) {
   // Pseudonymous account identity (team-privacy: avoid raw email as the primary identifier).
   return {
     objectType: 'Agent',
-    name: user?.name || 'Neighbour',
     account: { homePage: APP(), name: String(user?.id ?? 'anonymous') },
   };
 }

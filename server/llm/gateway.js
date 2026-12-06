@@ -73,7 +73,7 @@ async function callOpenAIShape(v, { sys, user, image, model, maxTokens, json }) 
       ],
     }),
   });
-  if (!r.ok) throw new Error(`[llm] ${v.vendor} ${r.status}: ${(await r.text().catch(() => '')).slice(0, 300)}`);
+  if (!r.ok) throw providerError(v.vendor, r.status);
   const data = await r.json();
   return {
     answer: data?.choices?.[0]?.message?.content || '',
@@ -95,7 +95,7 @@ async function callAnthropicShape(v, { sys, user, image, model, maxTokens }) {
       messages: [{ role: 'user', content: anthropicUserContent(user, image) }],
     }),
   });
-  if (!r.ok) throw new Error(`[llm] anthropic ${r.status}: ${(await r.text().catch(() => '')).slice(0, 300)}`);
+  if (!r.ok) throw providerError('anthropic', r.status);
   const data = await r.json();
   const answer = (data?.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
   return {
@@ -118,7 +118,7 @@ async function callGeminiShape(v, { sys, user, image, model, maxTokens, json }) 
       generationConfig: { maxOutputTokens: maxTokens, ...(json ? { responseMimeType: 'application/json' } : {}) },
     }),
   });
-  if (!r.ok) throw new Error(`[llm] gemini ${r.status}: ${(await r.text().catch(() => '')).slice(0, 300)}`);
+  if (!r.ok) throw providerError('gemini', r.status);
   const data = await r.json();
   const answer = (data?.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
   const um = data.usageMetadata || {};
@@ -129,6 +129,10 @@ async function callGeminiShape(v, { sys, user, image, model, maxTokens, json }) 
 }
 
 const SHAPES = { openai: callOpenAIShape, anthropic: callAnthropicShape, gemini: callGeminiShape };
+
+function providerError(vendor, status) {
+  return Object.assign(new Error(`[llm] ${vendor} request failed${status ? ` (HTTP ${status})` : ''}.`), { code: 'AI_UPSTREAM', status: 502 });
+}
 
 /**
  * The single entry point. Returns the model's text. `json:true` asks providers that
@@ -159,6 +163,10 @@ export async function callLLM({ system, user, image, lang, userId, feature = 'ge
     );
     record({ userId, feature, vendor: config.llm.vendor, model: chosenModel, usage }).catch(() => {});
     return answer;
+  } catch (error) {
+    if (error.code === 'AI_UPSTREAM') throw error;
+    // Transport/parser errors can contain credential-bearing URLs or payloads.
+    throw providerError(config.llm.vendor, error.name === 'AbortError' ? 504 : null);
   } finally {
     t.done();
   }
