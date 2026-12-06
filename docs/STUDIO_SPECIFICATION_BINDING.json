@@ -1,0 +1,109 @@
+{
+  "repository": "xiangenhu/studio-engineering-skills",
+  "revision": "0858fe1823dbbe9bdd6059d1b2a6fd70e32c76d9",
+  "eightRecoveredSourcesIntegrity": "PASS: Git blob hashes, byte lengths and U01-U20 exact coverage verified",
+  "formalApproval": "not inferred from recovery; current invocation authorizes routine app engineering",
+  "E09": "absent on this main revision; conflicting PR1 drafts not adopted",
+  "records": [
+    {
+      "path": "specs/recovered-2026-12-05/E01_Unified_Interface_and_Design.md",
+      "gitBlobSha": "54f6a282e42c83275afbf04712ba0d99525bd468",
+      "utf8Bytes": 5045,
+      "standards": [
+        "U01",
+        "U04",
+        "U05"
+      ]
+    },
+    {
+      "path": "specs/recovered-2026-12-05/E02_Identity_Communication_and_Roles.md",
+      "gitBlobSha": "794eecddab25810289d5d09241215d0450c2d83f",
+      "utf8Bytes": 6442,
+      "standards": [
+        "U02",
+        "U03",
+        "U12",
+        "U13",
+        "U14"
+      ]
+    },
+    {
+      "path": "specs/recovered-2026-12-05/E03_Unified_AI_Configuration_and_Execution.md",
+      "gitBlobSha": "89ec45afc588f87f2805d13e9c0914b1ae154724",
+      "utf8Bytes": 21454,
+      "standards": [
+        "U06",
+        "U07"
+      ]
+    },
+    {
+      "path": "specs/recovered-2026-12-05/E04_Continuous_Self_Improvement.md",
+      "gitBlobSha": "32dfe1e74e3f2c31c5cc647801c98fb01a59efc0",
+      "utf8Bytes": 13323,
+      "standards": [
+        "U08",
+        "U09",
+        "U17"
+      ]
+    },
+    {
+      "path": "specs/recovered-2026-12-05/E05_Internationalization_and_Contextual_Help.md",
+      "gitBlobSha": "185a1892bbcd583ec4d9254d4dc87782775eba8b",
+      "utf8Bytes": 4368,
+      "standards": [
+        "U10",
+        "U11"
+      ]
+    },
+    {
+      "path": "specs/recovered-2026-12-05/E06_GCS_and_xAPI_Infrastructure.md",
+      "gitBlobSha": "25823a9de37b43af8bde0648ff80fd65b4326063",
+      "utf8Bytes": 4421,
+      "standards": [
+        "U15",
+        "U16"
+      ]
+    },
+    {
+      "path": "specs/recovered-2026-12-05/E07_Funding_Subscription_and_Entitlements.md",
+      "gitBlobSha": "3f9667c37163286b500e9bff29afd1545bd8529b",
+      "utf8Bytes": 4441,
+      "standards": [
+        "U18"
+      ]
+    },
+    {
+      "path": "specs/recovered-2026-12-05/E08_Studio_Governance_and_Graduation.md",
+      "gitBlobSha": "129789006b9e97d6044826f5a9ed3af13ca2cf31",
+      "utf8Bytes": 4954,
+      "standards": [
+        "U19",
+        "U20"
+      ]
+    },
+    {
+      "path": "MANIFEST.md",
+      "gitBlobSha": "1e80b68253f8f0a4edf808dfb8a2cf1a053b16f9"
+    },
+    {
+      "path": "skills/studio-u00/SKILL.md",
+      "gitBlobSha": "9e4e466f93eb98d30d814b6c49f29c17cd911284"
+    },
+    {
+      "path": "specs/U04.md",
+      "gitBlobSha": "23430ce1dbcdc08de9e2170989fc3d0e8b30195b"
+    },
+    {
+      "path": "specs/U05.md",
+      "gitBlobSha": "e95c5768c393f4a9a5b9fab30b0d0f2a3cf948db"
+    },
+    {
+      "path": "specs/U06-U07.md",
+      "gitBlobSha": "456c27051b30925ba0c49b40245b269ac4677fd1"
+    },
+    {
+      "path": "specs/U08-U09-U17.md",
+      "gitBlobSha": "90773a897e8beb06adfb6c3865b246ad2c7d0a77"
+    }
+  ]
+}

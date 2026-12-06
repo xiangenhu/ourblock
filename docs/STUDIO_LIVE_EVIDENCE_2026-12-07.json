@@ -1,0 +1,125 @@
+{
+  "atUTC": "2026-12-06T17:30:17.579285+00:00",
+  "atHKT": "2026-12-07T01:30:17.579285+08:00",
+  "application": "Our Block",
+  "reviewedSourceRevision": "af7138171952596dae156fd44a3c9741d9b98752",
+  "centralSpecificationRevision": "0858fe1823dbbe9bdd6059d1b2a6fd70e32c76d9",
+  "cloudRun": {
+    "service": "ourblock",
+    "region": "europe-west1",
+    "readyAtUTC": "2026-12-06T17:28:48.672160Z",
+    "imageTag": "af7138171952596dae156fd44a3c9741d9b98752"
+  },
+  "checks": [
+    {
+      "path": "/health",
+      "status": 200,
+      "mime": "application/json; charset=utf-8",
+      "sha256": "bb82d7766cd917faba099f4fa7b28a8375220b6ef9f3baaa132295a471385278",
+      "bytes": 29,
+      "cache": "no-store",
+      "xframe": "DENY",
+      "ok": true
+    },
+    {
+      "path": "/api/health?deep=1",
+      "status": 401
+    },
+    {
+      "path": "/api/ai/requirements",
+      "status": 200,
+      "mime": "application/json; charset=utf-8",
+      "sha256": "bfff1c911b0c07cc8b04b2a0b7f12bfc6d8f34f5f5a3b0362e8ee86d41d96317",
+      "bytes": 1676,
+      "cache": "no-store",
+      "xframe": "DENY",
+      "contentHash": "8cd69bbbd9d68e9b8d0456c9b92f214c5f05e685fe7265fc25c6bd00bd9bf066"
+    },
+    {
+      "path": "/",
+      "status": 200,
+      "mime": "text/html; charset=UTF-8",
+      "sha256": "433adaa2f7c62c0b8f8f2c78b252ebfba20333cbb9dfeb936ae49954353c3851",
+      "bytes": 2264,
+      "cache": "public, max-age=0",
+      "xframe": "DENY",
+      "matchesReviewedBytes": true
+    },
+    {
+      "path": "/js/app.js",
+      "status": 200,
+      "mime": "application/javascript; charset=UTF-8",
+      "sha256": "5af1de2734b3129fc2b2022d4771e2c4d5f9447b618fa46e8944fc5cd80eb241",
+      "bytes": 121421,
+      "cache": "public, max-age=0",
+      "xframe": "DENY",
+      "matchesReviewedBytes": true
+    },
+    {
+      "path": "/js/appearance.js",
+      "status": 200,
+      "mime": "application/javascript; charset=UTF-8",
+      "sha256": "5a939ddfaa9417d12b50fda7c72a1a8531921c7f5f83e22cca977f7d6f9ae516",
+      "bytes": 1417,
+      "cache": "public, max-age=0",
+      "xframe": "DENY",
+      "matchesReviewedBytes": true
+    },
+    {
+      "path": "/css/styles.css",
+      "status": 200,
+      "mime": "text/css; charset=UTF-8",
+      "sha256": "ca758380caf5e30d4887ff47b6590914f59ea57af6f64ad6115aa36d8f94e9e8",
+      "bytes": 49589,
+      "cache": "public, max-age=0",
+      "xframe": "DENY",
+      "matchesReviewedBytes": true
+    },
+    {
+      "path": "/factsheet.html",
+      "status": 200,
+      "mime": "text/html; charset=UTF-8",
+      "sha256": "75d6d29c91a631e8b7d077db2115356422cb97acfe01558b29ae22a4c145ccbe",
+      "bytes": 19635,
+      "cache": "public, max-age=0",
+      "xframe": null,
+      "matchesReviewedBytes": true,
+      "allStudioOriginsAllowed": true,
+      "publicAncestorCount": 47
+    },
+    {
+      "path": "/teasers/about.html",
+      "status": 200,
+      "mime": "text/html; charset=UTF-8",
+      "sha256": "52861c825e01b99d8d1317040fde4e382fc8aae296683373cc834fd38db93a7e",
+      "bytes": 18691,
+      "cache": "public, max-age=0",
+      "xframe": null,
+      "matchesReviewedBytes": true,
+      "allStudioOriginsAllowed": true,
+      "publicAncestorCount": 47
+    }
+  ],
+  "canonicalAssets": [
+    {
+      "asset": "studio.js",
+      "url": "https://oauth.skoonline.org/sdk/v2.0.0-u05.2/studio.js",
+      "status": 200,
+      "release": "2.0.0-u05.2",
+      "mime": "application/javascript; charset=utf-8",
+      "sha256": "5f996847d14970dc1bb1d1fc4d0fd1a58db7f4ef19448aa02399b4e50732b038"
+    },
+    {
+      "asset": "studio.css",
+      "url": "https://oauth.skoonline.org/sdk/v2.0.0-u05.2/studio.css",
+      "status": 200,
+      "release": "2.0.0-u05.2",
+      "mime": "text/css; charset=utf-8",
+      "sha256": "2460e25cf96fc82f71862db77674757ee87665ebd19efc5af3aa6107875ba456"
+    }
+  ],
+  "authenticatedAcceptance": "PENDING synthetic account",
+  "paidCalls": 0,
+  "productionDataWrites": 0,
+  "fullU01U20Compliance": false
+}

@@ -27,7 +27,7 @@ Initial evidence date: 2026-12-06T14:33:12.535491+00:00.
 - Manifest blob: `1e80b68253f8f0a4edf808dfb8a2cf1a053b16f9`; U00 blob: `9e4e466f93eb98d30d814b6c49f29c17cd911284`.
 - All eight recovered documents match recorded byte lengths and Git blob hashes; U01–U20 covered exactly once. Recovered text is distinct from formal approval; this invocation authorizes routine app engineering.
 - Main contains E01–E08 recovered instructions only; no E09 executable skill. Central PR1 drafts have incompatible provisional mapping and are not authoritative. Only E09-specific work is blocked on a reconciled definition.
-- No duplicate central skills installed in application. Canonical SDK/CSS consumption retained.
+- No duplicate central skills installed in application. Canonical SDK/CSS consumption retained. Exact metadata for every retrieved applicable standalone/grouped specification is in `docs/STUDIO_SPECIFICATION_BINDING.json`; no specification contents or skills are installed in this app.
 
 | Group | Standards | Central blob SHA |
 |---|---|---|
@@ -159,4 +159,13 @@ These are per-gate findings, not a global BLOCKED application status. Source/tes
 - The central header native theme adapter previously offered only Light/Glass. It now offers persistent Light/Dark/System plus the existing native Liquid Glass appearance; no duplicate picker or common component is created.
 - Native dark surfaces map to canonical Studio surface/text/accent/border tokens. Existing native light/glass palettes and unique civic visualizations remain. First-paint settings, invalid/private-storage fallback and live OS changes are handled by the thin app preference adapter.
 - Local100 tests:83 PASS,17 GCS skips,zero failures. Added native Chromium acceptance for all four choices, system dark/light transitions, draft preservation and dark-input contrast>=4.5 at1280/768/390/320. Screenshots are synthetic fixtures, not production identities.
-- Commit/PR/CI/deployment/live asset verification pending. Full computed-style/contrast acceptance across every native role/view is still partial.
+- PR24 source `d05dce36187fa61a53356878e891f4986c970c17`, merge `af7138171952596dae156fd44a3c9741d9b98752`; Actions47679128233/47679128184 PASS. All four widths passed every mode, live OS transitions and draft retention; measured native dark-input contrast13.6144:1. Established Cloud Build9236cfc4-a1b9-45f4-a7cf-71409ab53cb0 succeeded; Cloud Run exact image Ready2026-12-06T17:28:48.672160Z. Final public HTML/JS/CSS/showcase bytes match reviewed source. Full computed-style/contrast acceptance across every native role/view remains partial.
+
+## Release evidence — 7 December 2026, 01:30 Hong Kong time
+
+- Eight corrections released through nine source PRs16–24 (health uses PR16+17). Functional release main `af7138171952596dae156fd44a3c9741d9b98752`; exact image tag independently confirmed Ready. The subsequent evidence-only commit does not change runtime code.
+- Final isolated regression:100 tests,83 PASS,17 explicitly skipped GCS integration tests,zero failures. Both final PR24 Actions workflows succeeded. Native Chromium1280/768/390/320 verifies common controls, all four appearance choices, OS transitions, draft preservation, sample dark contrast, Help click/keyboard/input safety, profile/account/logout and frame isolation.
+- Final read-only public delivery: health200 JSON/no-store; deep diagnostics401 anonymously; requirements200 with exact hash; root/JS/appearance/CSS/factsheet/teaser exact bytes; private DENY and both public pages allow exactly the current47 inventory origins. Canonical JS/CSS both2.0.0-u05.2. Evidence in `docs/STUDIO_LIVE_EVIDENCE_2026-12-07.json`.
+- No paid inference, test mail, valid production content registration, learning/LRS writes, IAM/domain changes, new funding, real-user role grants, resource migration or graduation performed. The rejected i18n hash request returned400 before storage.
+- U00 readiness READY; initial20-standard evidence audit COMPLETE; full application compliance INCOMPLETE. Source and public evidence never substitute for actual authenticated/provider/LRS/GCS acceptance.
+- Still required: existing synthetic Studio account for authenticated acceptance; verified shared backend distribution/authority adapters for complete capability profiles and synthetic-role isolation; dedicated authorized BUG/WorkBuddy routes/receipts; delegated funded execution/subscription authority; a reconciled central E09 definition. Ordinary app-source gaps remain recorded per standard rather than marked globally blocked.
