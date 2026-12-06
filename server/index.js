@@ -17,7 +17,7 @@ import communityRoutes from './routes/community.js';
 import aiRoutes from './routes/ai.js';
 import i18nRoutes from './routes/i18n.js';
 import mapsRoutes from './routes/maps.js';
-import healthRouter from './routes/health.js';
+import healthRouter, { liveness } from './routes/health.js';
 import helpRoutes from './routes/help.js';
 import ttsRoutes from './routes/tts.js';
 
@@ -26,6 +26,7 @@ const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 
 const app = express();
 app.set('trust proxy', true); // Cloud Run sits behind a proxy — needed for real client IPs (rate limiting)
+app.get('/healthz', liveness);
 app.use(express.json({ limit: '2mb' }));
 app.use(cookieParser());
 app.use(attachUser);

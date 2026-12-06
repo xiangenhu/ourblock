@@ -1,0 +1,84 @@
+# Our Block — Studio engineering evidence
+
+Initial evidence date: 2026-12-06T14:33:12.535491+00:00.
+
+## Independent statuses
+
+- A. U00 engineering readiness: READY — identified application, pinned specifications, authorized GitHub/local/Cloud Run tools.
+- B. Initial audit completeness: COMPLETE AS AN INITIAL EVIDENCE AUDIT — all twenty standards classified; missing acceptance is recorded per gate. This is not full acceptance execution.
+- C. U01–U20 compliance: INCOMPLETE — no new full production compliance claimed.
+
+## Identity and baseline
+
+- Application: 优城美市 · Our Block; inventory Platforms row 32, entry 17.
+- Repository: https://github.com/xiangenhu/ourblock ; main/source: `2a3167d508f79f6cc64c97acc8d7a2b149bd8f4d`.
+- Checkout clean before engineering; local baseline equals remote main. Terminal/CLI GitHub authentication unavailable; connector supplies authorized writes.
+- Production: https://ourblock.xiangenhu.info ; Cloud Run `socraticplayground/europe-west1/ourblock`.
+- Cloud Run Ready CONDITION_SUCCEEDED, update 2026-12-04T07:55:13.611451Z, image tag equals source SHA above.
+- Existing gateway client `ourblock`; `SKO_ENABLED=true`, canonical origin, existing secret-backed client/encryption bindings. Values never belong in this record.
+- Public checks: /healthz 404; /api/health 200 JSON with integrations configured (not successful integration acceptance); root/factsheet/teaser 200, no CSP or X-Frame-Options. No deep production check invoked.
+- Existing draft PR11 `codex/human-agency-messaging` is preserved; no duplicate messaging implementation.
+- Prior exact-head U04 run https://github.com/xiangenhu/ourblock/actions/runs/47292732112 successful; footer run 47292731885 successful. Historical tracker evidence retained, not relabelled fresh.
+- Baseline isolated tests: 77 total, 60 pass, 17 GCS integration skips, zero failures. No production writes, messages or paid inference.
+
+## Central specification integrity
+
+- Central main SHA: `0858fe1823dbbe9bdd6059d1b2a6fd70e32c76d9`.
+- Manifest blob: `1e80b68253f8f0a4edf808dfb8a2cf1a053b16f9`; U00 blob: `9e4e466f93eb98d30d814b6c49f29c17cd911284`.
+- All eight recovered documents match recorded byte lengths and Git blob hashes; U01–U20 covered exactly once. Recovered text is distinct from formal approval; this invocation authorizes routine app engineering.
+- Main contains E01–E08 recovered instructions only; no E09 executable skill. Central PR1 drafts have incompatible provisional mapping and are not authoritative. Only E09-specific work is blocked on a reconciled definition.
+- No duplicate central skills installed in application. Canonical SDK/CSS consumption retained.
+
+| Group | Standards | Central blob SHA |
+|---|---|---|
+| E01 | U01, U04, U05 | `54f6a282e42c83275afbf04712ba0d99525bd468` |
+| E02 | U02, U03, U12, U13, U14 | `794eecddab25810289d5d09241215d0450c2d83f` |
+| E03 | U06, U07 | `89ec45afc588f87f2805d13e9c0914b1ae154724` |
+| E04 | U08, U09, U17 | `32dfe1e74e3f2c31c5cc647801c98fb01a59efc0` |
+| E05 | U10, U11 | `185a1892bbcd583ec4d9254d4dc87782775eba8b` |
+| E06 | U15, U16 | `25823a9de37b43af8bde0648ff80fd65b4326063` |
+| E07 | U18 | `3f9667c37163286b500e9bff29afd1545bd8529b` |
+| E08 | U19, U20 | `129789006b9e97d6044826f5a9ed3af13ca2cf31` |
+
+## Initial per-standard audit
+
+| Standard | Group | Classification | Evidence and remaining acceptance |
+|---|---|---|---|
+| U01 | E01 | Partially implemented | Canonical footer binding and both public showcase routes present; earlier public browser evidence in tracker; no private anti-framing or narrow showcase CSP. Fresh authenticated acceptance pending. |
+| U02 | E02 | Partially implemented | Canonical login adapter, Google/email paths, one-time browser-bound callback; 60 baseline tests pass. Real callback/account-switch acceptance pending. |
+| U03 | E02 | Partially implemented | Top-level recognition, PKCE, secure opaque cookies, durable session binding, scoped revocation. Cross-domain live synthetic acceptance pending. |
+| U04 | E01 | Partially implemented | Canonical header/native navigation, language, themes, help/profile handlers; feedback explicitly unavailable. Prior U04 CI 47292732112 successful. |
+| U05 | E01 | Partially implemented | Canonical matched Studio CSS referenced; native themes retained. Fresh computed-style/contrast/isolation acceptance pending. |
+| U06 | E03 | Partially implemented | Encrypted persistent grant storage and central profile modal exist. Capability manifest missing; UI admits text only, despite vision and speech call sites. |
+| U07 | E03 | Partially implemented | Actual call sites: llm/gateway.js text+image; routes/tts.js speech; ai.js classification/description; routes/help.js; i18n.js translation. Personal text execution still proxies/catalog-fetches per call; independent tier/access profiles and direct credential contracts pending. |
+| U08 | E04 | Implementation required | No browser observation adapter or dedicated authorized BUG dispatch. Raw provider-error text can reach errors/logs. |
+| U09 | E04 | Implementation required | Header declares BugFix unavailable; no report receipt/status backend. |
+| U10 | E05 | Partially implemented | Content-hash i18n, GCS registry/CAS, dictionaries and persisted locale exist. Public register can trigger paid background translation; cache/concurrency isolation acceptance incomplete. |
+| U11 | E05 | Partially implemented | Existing contextual help, click/Double Shift and GCS cache retained. Live role isolation, fallback and authorized-funding gates incomplete. |
+| U12 | E02 | Partially implemented | Legacy account/SMTP gateway wrapper and central email entry exist. Mock send/rate/idempotency/recipient acceptance incomplete; no real sends performed. |
+| U13 | E02 | Partially implemented | Existing TEACHER_EMAILS allowlist and secret-backed central session; no new bypass. Verified OAuth-only administrator acceptance and spoof/revocation negative tests incomplete. |
+| U14 | E02 | Implementation required | No dedicated synthetic actor/effective-role testing subsystem found. Real accounts must not be impersonated as fixtures. |
+| U15 | E06 | Partially implemented | Existing GCS-only namespaced store, generation-pinned reads and CAS. Production resource siais/ourblock; registry/path-isolation tests incomplete; no migration authorized. |
+| U16 | E06 | Partially implemented | Existing Main xAPI client, taxonomy and filtered reads. Dedicated BUG/WorkBuddy bindings not verified; no retry/idempotency/receipt gate satisfied. |
+| U17 | E04 | Blocked by an external dependency | No verified authorized BUG read/receipt contract or coordinated WorkBuddy maintenance workflow; do not activate a duplicate scheduled agent. |
+| U18 | E07 | Blocked by an external dependency | Existing app-funded paths preserved. No verified central subscription/entitlement/budget contract for this app; no new funding/payment activation. |
+| U19 | E08 | Partially implemented | App is verified inventory member 17; repository/domain/client/resource mapping established. Full central registry validation/audit/rollback is centrally owned. |
+| U20 | E08 | Not applicable | No graduation/federation activation requested for this active app. Central dry-run lifecycle remains unverified; no membership/data/credential changes permitted by inference. |
+
+## Correction 1 — health diagnostics (E06/U15; E03/U07 funding safety)
+
+- /healthz now returns cheap non-cached JSON before session/storage middleware.
+- Existing /api/health remains shallow by default; any deep parameter requires existing server-side administrator authorization before storage or AI diagnostics.
+- Tests exercise shallow endpoints and every deep-query spelling; outbound calls fail the fixture.
+- Local result after change: 78 tests, 61 pass, 17 GCS integration skips, zero failures.
+- Commit, PR, CI, deployment and live verification: pending; source test success is not production acceptance.
+
+## Engineering queue
+
+1. Commit/test/deploy correction 1 and verify shallow health + anonymous deep rejection.
+2. E01: private anti-framing and narrow public showcase framing; check SDK and previews.
+3. E03: actual text/vision/speech manifest against central schema; direct execution only through a verified secure contract.
+4. E04/E06: verify dedicated BUG/WorkBuddy contracts before routing telemetry; never use Main as a substitute.
+5. E05: bounded translation registration and contextual-help cache safety using existing runtime.
+6. E02: synthetic role/administrator negative tests with preserved identity boundaries.
+7. E07/E08: retain per-gate central dependency records, registry evidence and non-activation boundaries.
