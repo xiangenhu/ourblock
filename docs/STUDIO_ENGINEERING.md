@@ -27,7 +27,7 @@ Initial evidence date: 2026-12-06T14:33:12.535491+00:00.
 - Manifest blob: `1e80b68253f8f0a4edf808dfb8a2cf1a053b16f9`; U00 blob: `9e4e466f93eb98d30d814b6c49f29c17cd911284`.
 - All eight recovered documents match recorded byte lengths and Git blob hashes; U01–U20 covered exactly once. Recovered text is distinct from formal approval; this invocation authorizes routine app engineering.
 - Main contains E01–E08 recovered instructions only; no E09 executable skill. Central PR1 drafts have incompatible provisional mapping and are not authoritative. Only E09-specific work is blocked on a reconciled definition.
-- No duplicate central skills installed in application. Canonical SDK/CSS consumption retained.
+- No duplicate central skills installed in application. Canonical SDK/CSS consumption retained. Exact metadata for every retrieved applicable standalone/grouped specification is in `docs/STUDIO_SPECIFICATION_BINDING.json`; no specification contents or skills are installed in this app.
 
 | Group | Standards | Central blob SHA |
 |---|---|---|
