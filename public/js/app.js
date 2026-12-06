@@ -2,12 +2,14 @@ import { bindAccountLauncher } from './studio-account.js';
 import { bindHeader, restoreHeaderFocus } from './studio-header.js';
 import { bindFooter } from './studio-binding.js';
 import { bindGoogleSignIn } from './studio-login.js';
+import { readAppearance, applyAppearance, watchAppearance } from './appearance.js';
 import { api } from './api.js';
 import { h, esc, timeAgo, dist, toast, ICONS } from './ui.js';
 import { exifGps, haversine } from './exif.js';
 import { cropImage } from './crop.js';
 import { avatarSvg, randomSeed } from './avatar.js';
 import { t, tf, initI18n, setUiLang, currentUiLang, UI_LANGS_META } from './i18n.js';
+const disposeAppearance = watchAppearance();
 
 /* Cartoon avatar (③) — an inline generative SVG seeded by the user. Everyone gets a stable
  * cartoon even without a saved seed (derived from their name); "regenerate" persists a fresh
@@ -156,19 +158,16 @@ async function boot() {
   window.addEventListener('hashchange', routeFromHash);
   routeFromHash();
   const footer=await bindFooter(document,window);
-  window.addEventListener('pagehide',event=>{if(!event.persisted){commonHeader?.destroy();accountBinding?.destroy();footer?.destroy();}});
+  window.addEventListener('pagehide',event=>{if(!event.persisted){commonHeader?.destroy();accountBinding?.destroy();footer?.destroy();disposeAppearance();}});
 }
 
-/* Theme: 'glass' (liquid glass, default) or 'light'. Applied as <html data-theme>; it's pure
- * CSS, so toggling restyles everything live with no re-render. The initial value is also set
- * by an inline script in index.html to avoid a flash before this module loads. */
+/* Theme: native preference maps to central color tokens without re-rendering drafts.
+ * Existing glass preferences and the first-paint bootstrap remain supported. */
 function currentTheme() {
-  try { return localStorage.getItem('ob.theme') || 'glass'; } catch { return 'glass'; }
+  return readAppearance();
 }
 function applyTheme(theme) {
-  if (theme === 'light') document.documentElement.removeAttribute('data-theme');
-  else document.documentElement.setAttribute('data-theme', 'glass');
-  try { localStorage.setItem('ob.theme', theme); } catch { /* private mode */ }
+  applyAppearance(theme);
 }
 let commonHeader, accountBinding, accountUserId, profileController;
 function syncCommonHeader(){
@@ -185,7 +184,7 @@ function headerConfiguration(){
   if(state.user)navigation.push({id:'capture',label:t('New observation'),active:state.view==='capture',href:'/#/capture'});
   return {user:state.user,studioBound:state.studioBound===true,page,t,navigation,language:currentUiLang(),languages:UI_LANGS_META.map(l=>({value:l.code,label:l.label})),
     changeLanguage:async value=>{await setUiLang(value);routeFromHash();},
-    theme:currentTheme(),themes:[{value:'light',label:t('Light')},{value:'glass',label:t('Liquid glass')}],
+    theme:currentTheme(),themes:[{value:'light',label:t('Light')},{value:'dark',label:t('Dark')},{value:'system',label:t('System')},{value:'glass',label:t('Liquid glass')}],
     changeTheme:value=>{applyTheme(value);commonHeader?.update();},
     home:()=>go(''),signIn:()=>go('login'),account:openAccount,profile:profileController,signOut};
 }

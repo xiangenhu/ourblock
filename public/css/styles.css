@@ -644,3 +644,24 @@ dialog.modal-overlay{width:100%;max-width:none;height:100%;max-height:none;borde
 dialog.modal-overlay:not([open]){display:none}
 dialog.modal-overlay .modal{max-height:calc(100dvh - 32px);overflow:auto}
 dialog.modal-overlay .modal-x{min-width:44px;min-height:44px;flex-shrink:0}
+
+/* Native dark surfaces consume the matched central design tokens. */
+:root[data-mode="dark"]{
+  --paper:var(--studio-surface,#0f172a);
+  --paper-2:var(--studio-surface-2,#1e293b);
+  --card:var(--studio-surface-2,#1e293b);
+  --ink:var(--studio-text,#f4f7fb);
+  --ink-soft:var(--studio-text-muted,#c9d6e5);
+  --line:var(--studio-border,#6b829c);
+  --green:var(--studio-accent,#c4b5fd);
+  --green-2:var(--studio-accent,#c4b5fd);
+  --green-tint:var(--studio-surface,#0f172a);
+  --good-tint:var(--studio-surface,#0f172a);
+  --care-tint:var(--studio-surface,#0f172a);
+  color-scheme:dark;
+}
+:root[data-mode="dark"] body{background:var(--paper)}
+:root[data-mode="dark"] :is(.field input,.field textarea,.field select,.btn.google,.ai-tag,.map-card .loc){background:var(--card);color:var(--ink);border-color:var(--line)}
+:root[data-mode="dark"] .map-card{background:var(--paper-2)}
+:root[data-mode="dark"] :is(.btn.primary,.pill.on){color:var(--studio-on-accent,#0f172a)}
+:root[data-mode="dark"] :is(.seg button.on.good,.seg button.on.care){color:var(--ink)}

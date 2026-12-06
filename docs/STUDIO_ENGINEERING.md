@@ -135,7 +135,7 @@ Initial evidence date: 2026-12-06T14:33:12.535491+00:00.
 - An explicit personal selection with a revoked or incomplete grant previously returned null, allowing the caller to use app-funded AI. It now raises AI_UNLINKED409 before any gateway/provider request.
 - A disconnect followed by a late selection update cannot revive authorization or silently switch payer. Explicit existing app mode remains available; no existing sponsorship, keys or quotas are changed.
 - Local97 tests:80 PASS,17 GCS skips,zero failures. Synthetic revoked/incomplete grant and disconnect/selection race tests assert zero outbound calls. Live consenting-account behavior is pending the requested synthetic account.
-- Commit/PR/CI/deployment pending.
+- PR23 source `af144a81f1c95a71b10d1b0474399966d0e01095`, merge `065f00f70dc36ffb0ed1c033539aa97995af5a6f`; Actions47678449636/47678449662 PASS; established Cloud Build deploy check succeeded. Full live personal-consent/revocation behavior remains pending synthetic-account acceptance.
 
 ## Remaining per-project acceptance and decisions
 
@@ -153,3 +153,10 @@ Initial evidence date: 2026-12-06T14:33:12.535491+00:00.
 | E09 | Specification gap | Main0858fe1823dbbe9bdd6059d1b2a6fd70e32c76d9 has E01–E08 recovered sources only. PR1 nine-group drafts conflict with the recovered mapping. Require a published reconciled E09 definition; do not infer its requirements. |
 
 These are per-gate findings, not a global BLOCKED application status. Source/test/merge/deployment/public runtime/private acceptance remain separate. No full U01–U20 completion is asserted.
+
+## Correction 8 — E01 / U05 native Light/Dark/System appearance
+
+- The central header native theme adapter previously offered only Light/Glass. It now offers persistent Light/Dark/System plus the existing native Liquid Glass appearance; no duplicate picker or common component is created.
+- Native dark surfaces map to canonical Studio surface/text/accent/border tokens. Existing native light/glass palettes and unique civic visualizations remain. First-paint settings, invalid/private-storage fallback and live OS changes are handled by the thin app preference adapter.
+- Local100 tests:83 PASS,17 GCS skips,zero failures. Added native Chromium acceptance for all four choices, system dark/light transitions, draft preservation and dark-input contrast>=4.5 at1280/768/390/320. Screenshots are synthetic fixtures, not production identities.
+- Commit/PR/CI/deployment/live asset verification pending. Full computed-style/contrast acceptance across every native role/view is still partial.
