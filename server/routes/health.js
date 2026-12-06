@@ -12,8 +12,15 @@ import config from '../config.js';
 import store from '../store/gcs.js';
 import { callLLM } from '../llm/gateway.js';
 import xapi from '../xapi/client.js';
+import { requireAdmin } from '../auth.js';
 
 const router = express.Router();
+
+// Cloud Run liveness must never depend on a user session, storage or paid AI.
+export function liveness(_req, res) {
+  res.set('Cache-Control', 'no-store');
+  res.json({ ok: true, app: 'Our Block' });
+}
 
 async function timed(fn) {
   const start = process.hrtime.bigint();
@@ -47,7 +54,12 @@ async function pingLrs() {
   return { endpoint: c.endpoint, versions: about.version };
 }
 
-router.get('/', async (req, res) => {
+router.get('/', (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  // Deep diagnostics write a storage probe and can incur provider charges.
+  // Keep the existing operator workflow, but enforce the existing admin boundary.
+  return req.query.deep == null ? next() : requireAdmin(req, res, next);
+}, async (req, res) => {
   const configured = { gcs: config.has.gcs(), llm: config.has.llm(), lrs: config.has.lrs() };
   if (req.query.deep == null) {
     return res.json({ ok: true, app: 'Our Block', configured });
