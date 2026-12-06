@@ -47,14 +47,26 @@ export async function getDict(lang) {
 
 /** Store English for any unseen hashes; return only the freshly-added ones. */
 export async function registerHashes(items) {
-  const fresh = [];
+  // Verify the complete request before storage; a supplied hash cannot overwrite
+  // another source string or an inherited object property.
+  if (!Array.isArray(items) || items.length > 300) throw Object.assign(new Error('Provide at most 300 source strings.'), { status: 400 });
+  const normalized = new Map();
+  for (const item of items) {
+    if (!item || typeof item.en !== 'string' || !item.en.trim() || item.en.length > 2000) throw Object.assign(new Error('Invalid translation source string.'), { status: 400 });
+    const en = item.en.trim(), hash = hashKey(en);
+    if (item.hash !== undefined && (typeof item.hash !== 'string' || item.hash !== hash)) throw Object.assign(new Error('Translation hash does not match its source string.'), { status: 400 });
+    normalized.set(hash, { hash, en });
+  }
+  if (!normalized.size) return [];
+  let fresh = [];
   await store.mutate(REGISTRY_KEY, {}, (reg) => {
-    for (const it of items) {
-      const en = (it?.en || '').trim();
-      const hash = (it?.hash || (en && hashKey(en)) || '').trim();
-      if (!hash || !en) continue;
-      if (!reg[hash]) { reg[hash] = { en }; fresh.push({ hash, en }); }
+    // mutate may invoke this transform repeatedly after a CAS conflict. Only
+    // the successful attempt may authorize subsequent background generation.
+    fresh = [];
+    for (const { hash, en } of normalized.values()) {
+      if (!Object.hasOwn(reg, hash)) { reg[hash] = { en }; fresh.push({ hash, en }); }
       else if (!reg[hash].en) reg[hash].en = en;
+      else if (reg[hash].en !== en) throw Object.assign(new Error('Translation registry source conflict.'), { status: 409 });
     }
     return reg;
   });

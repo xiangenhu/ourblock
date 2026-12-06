@@ -31,14 +31,13 @@ router.get('/dict/:lang', async (req, res) => {
 });
 
 router.post('/register', async (req, res) => {
-  const items = Array.isArray(req.body?.items) ? req.body.items.slice(0, 300) : [];
-  if (!items.length) return res.json({ ok: true, registered: 0 });
+  const items = req.body?.items ?? [];
   try {
     const fresh = await registerHashes(items);
     if (fresh.length) translateAndStore(fresh, { userId: req.userId }).catch(() => {}); // background
     res.json({ ok: true, registered: fresh.length });
   } catch (e) {
-    res.status(500).json({ error: `i18n register failed: ${e.message}` });
+    res.status(e.status === 400 || e.status === 409 ? e.status : 500).json({ error: e.status === 400 || e.status === 409 ? e.message : 'Translation registration is temporarily unavailable.' });
   }
 });
 

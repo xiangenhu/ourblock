@@ -112,4 +112,12 @@ Initial evidence date: 2026-12-06T14:33:12.535491+00:00.
 - Personal completion returned `prompt`/`completion` while accounting expected `prompt_tokens`/`completion_tokens`, silently accumulating zero. The adapter now projects canonical measured fields; the accumulator also accepts the existing legacy and gateway conventions.
 - Missing, partial or invalid usage is explicitly unknown. Known numeric totals accumulate only measured counts; per-account/model unknown-coverage counters distinguish missing reports from true reported zero. Provider-reported totals are preserved, including additional reasoning-token usage. No historical user records are rewritten and no savings are claimed.
 - Mocked personal-completion adapter test plus normalization/rollup tests: 88 total, 71 PASS, 17 GCS-dependent skips, zero failures. No provider calls, paid benchmarks, prompt storage or production usage writes.
-- Commit/PR/CI/deployment pending. Production accounting mutation remains untested without an authorized synthetic inference context.
+- PR20 source `4247328826f6f5c0b09339f267590b6f9c1eb9e2`, merge `e6d918fbf99593bc72fd75a2274c89a832094437`; Actions47669760272 and47669760285 PASS. Cloud Run Ready at2026-12-06T15:57:04.671489Z, image tag exact merge SHA. Production accounting mutation remains untested without an authorized synthetic inference context; no live accounting acceptance claimed.
+
+## Correction 5 — E05 / U10 translation registry integrity
+
+- Recompute SHA256 source hashes on the trusted backend; reject mismatched hashes, malformed strings and oversized batches before GCS access. Deduplicate the request and preserve canonical trimmed English/hash semantics.
+- GCS generation conflicts previously accumulated abandoned `fresh` results across retries, potentially repeating background translation for another writer successful registration. Each CAS transform now resets its result; only the committed attempt can return newly registered strings. Existing translations survive retries.
+- Local tests:91 total,74 PASS,17 GCS skips,zero failures. Synthetic CAS-loss fixture proves no repeated new-string authorization. Invalid-input tests assert zero storage writes; no paid translation or cache warming performed.
+- Existing dictionaries, locale persistence, translation paths and funding are preserved. U10 remains partial pending full cache/locale/role/device and live GCS acceptance.
+- Commit/PR/CI/deployment pending. Live negative validation will run only after the exact deployment is confirmed.
