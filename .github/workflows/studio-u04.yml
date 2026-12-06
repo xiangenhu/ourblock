@@ -20,6 +20,10 @@ jobs:
           STUDIO_BROWSER_DRIVER: ${{ github.workspace }}/node_modules/playwright-core/index.mjs
           CHROME_BIN: /usr/bin/google-chrome
         run: node scripts/studio-header-browser.mjs
+      - name: Showcase and private frame isolation at four widths
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+        run: node scripts/security-headers-browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -75,7 +75,7 @@ Initial evidence date: 2026-12-06T14:33:12.535491+00:00.
 - Both exact-head Actions workflows passed: 47661575459 and 47661575488 (unit plus synthetic desktop/tablet/mobile and native four-width UI regressions).
 - Established Cloud Build `6a57b60b-d26f-4b65-a546-e7f460a2a50c` succeeded; Cloud Run Ready at 2026-12-06T14:35:58.279460Z with the exact merged image tag.
 - Live `/api/health` returns 200 JSON/no-store; anonymous `/api/health?deep=1` returns 401. No paid probe was run.
-- `/healthz` still receives Google's branded HTML 404 on both service/custom domains after deployment. This is consistent with Google Frontend reserved-z-path behavior (Google issue 554732235). Use `/health` for public monitoring; retain `/healthz` as a container alias. Public `/health` acceptance pending this follow-up deployment.
+- `/healthz` still receives Google's branded HTML 404 on both service/custom domains after deployment. This is consistent with Google Frontend reserved-z-path behavior (Google issue 554732235). Use `/health` for public monitoring; retain `/healthz` as a container alias. PR17 commit `aacf9dc5bde48e35e439fa5727779883c9b514c3`, merge `84425d485542dc6ff81db99aa10a739040a5ac22`; both Actions workflows passed (47661958868 / 47661958839); Cloud Build `778063de-8c4f-4deb-856a-b47de958a1d8` succeeded. Public `/health` subsequently verified 200 JSON/no-store on 6 December 2026; the external monitoring route is `/health`.
 - Local Chromium executable is incomplete; local browser execution could not start. Actual Actions Chromium regressions passed; no local browser pass claimed.
 
 ## Engineering queue
@@ -87,3 +87,12 @@ Initial evidence date: 2026-12-06T14:33:12.535491+00:00.
 5. E05: bounded translation registration and contextual-help cache safety using existing runtime.
 6. E02: synthetic role/administrator negative tests with preserved identity boundaries.
 7. E07/E08: retain per-gate central dependency records, registry evidence and non-activation boundaries.
+
+## Correction 2 — E01 / U01 framing boundaries
+
+- Exact public `/factsheet.html` and `/teasers/about.html` get restrictive content CSP and frame ancestors from the authoritative inventory's 47 distinct HTTPS origins, verified 6 December 2026. Wildcards, credentials, paths, duplicate origins and HTTP are rejected. The list is app policy data, not a second generic SDK.
+- Other routes deny framing. The existing `/api/ai/callback` remains same-origin-only and retains its stronger callback CSP. Caller-supplied Origin/Referer cannot widen the policy.
+- Public showcase routes run before account/GCS/AI middleware. No content rewrite or PR11 overlap.
+- Local tests: 80 total, 63 passed, 17 GCS-dependent skips, zero failures. Actual CSP browser enforcement fixtures added to existing CI at 1280/768/390/320: two permitted showcases, permitted same-origin callback, and three denied cross-origin/private frames. No external transport or paid calls.
+- Canonical SDK/CSS were both observed at matched `2.0.0-u05.2`; no asset pin or fork introduced. Central gateway source reference inspected at `5677b0ecd4b357ec7f1bbee80b32b712798e6c40`; fleet-standard `22d19f1343e810d320b9f6fa2f7f3a9460fe3edd`, PR10 merged. AlwaysAI20 reference main `8f09a68021c06daec39ed4ce8c2a4688bb57abef`. These references do not change the pinned engineering-specification revision.
+- Commit/PR/CI/deployment/live acceptance pending. Full U01 remains partial, including authenticated and cross-app directory acceptance.
