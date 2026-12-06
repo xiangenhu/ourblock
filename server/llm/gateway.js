@@ -1,4 +1,5 @@
 import { personalCompletion } from '../studioService.js';
+import { resolveRequirement } from '../aiRequirements.js';
 /**
  * llm/gateway.js — the ONE chokepoint for every LLM call (see _shared/llm-gateway.md).
  *
@@ -134,6 +135,8 @@ const SHAPES = { openai: callOpenAIShape, anthropic: callAnthropicShape, gemini:
  * support it for a JSON object (callers still parse defensively).
  */
 export async function callLLM({ system, user, image, lang, userId, feature = 'general', maxTokens = 1024, model, json = false } = {}) {
+  // Validate before loading credentials, touching accounting or calling a provider.
+  resolveRequirement({ feature, image, maxTokens });
   const sys = [system, langDirective(lang)].filter(Boolean).join('\n');
   // Personal text choices apply to text requests. Photo descriptions retain the
   // existing app-provided vision path; image bytes are never sent as text.

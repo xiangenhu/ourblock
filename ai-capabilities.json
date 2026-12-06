@@ -1,0 +1,44 @@
+{
+  "schemaVersion": "1.0.0",
+  "appId": "ourblock",
+  "revision": 1,
+  "allowedAccessModes": ["studio", "byok", "custom"],
+  "capabilities": [
+    {
+      "id": "text",
+      "operation": "text.generate",
+      "required": false,
+      "feature": "civic-assistance",
+      "purpose": {"en": "Suggest civic actions, draft and reflect on observations, explain the interface, and translate UI text.", "zh": "建议社区行动、起草与反思观察记录、解释界面及翻译界面文字。"},
+      "inputModalities": ["text"],
+      "outputModalities": ["text"],
+      "taskTiers": ["easy", "medium"],
+      "constraints": {"outputTokens": 4000, "structuredOutput": true, "streaming": false},
+      "dependencies": []
+    },
+    {
+      "id": "vision",
+      "operation": "image.understand",
+      "required": false,
+      "feature": "photo-description",
+      "purpose": {"en": "Understand an uploaded photo and suggest an editable title and observation; manual entry remains available.", "zh": "理解上传的照片并建议可编辑的标题与观察描述；仍可手动填写。"},
+      "inputModalities": ["text", "image"],
+      "outputModalities": ["text"],
+      "taskTiers": ["medium"],
+      "constraints": {"outputTokens": 360, "structuredOutput": true, "streaming": false, "fileFormats": ["image/jpeg", "image/png", "image/webp", "image/gif"]},
+      "dependencies": []
+    },
+    {
+      "id": "speech",
+      "operation": "audio.synthesize",
+      "required": false,
+      "feature": "help-read-aloud",
+      "purpose": {"en": "Read a help answer aloud when requested; the written answer remains available.", "zh": "按需朗读帮助回答；始终保留文字回答。"},
+      "inputModalities": ["text"],
+      "outputModalities": ["audio"],
+      "taskTiers": ["easy"],
+      "constraints": {"streaming": false, "fileFormats": ["audio/mpeg"]},
+      "dependencies": []
+    }
+  ]
+}

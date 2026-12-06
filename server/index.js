@@ -3,6 +3,7 @@ import { attachStudioSession } from './studioSessions.js';
 import { studioRouter } from './studioRoutes.js';
 import { withAIContext } from './studioService.js';
 import { securityHeaders } from './securityHeaders.js';
+import { requirementsResponse } from './aiRequirements.js';
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import path from 'path';
@@ -31,6 +32,7 @@ app.use(securityHeaders);
 // Public Cloud Run requests to paths ending in z can be intercepted by Google.
 // Use /health for external monitoring; retain /healthz for container probes.
 app.get(['/health', '/healthz'], liveness);
+app.get('/api/ai/requirements', requirementsResponse);
 // Showcase content is public and never needs account/GCS/AI middleware.
 app.get(['/factsheet.html', '/teasers/about.html'], (req, res) => {
   res.sendFile(path.join(PUBLIC_DIR, req.path));
