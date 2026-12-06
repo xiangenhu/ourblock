@@ -2,6 +2,7 @@ import './env.js'; // MUST be first — loads .env before config is read
 import { attachStudioSession } from './studioSessions.js';
 import { studioRouter } from './studioRoutes.js';
 import { withAIContext } from './studioService.js';
+import { securityHeaders } from './securityHeaders.js';
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import path from 'path';
@@ -26,9 +27,14 @@ const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 
 const app = express();
 app.set('trust proxy', true); // Cloud Run sits behind a proxy — needed for real client IPs (rate limiting)
+app.use(securityHeaders);
 // Public Cloud Run requests to paths ending in z can be intercepted by Google.
 // Use /health for external monitoring; retain /healthz for container probes.
 app.get(['/health', '/healthz'], liveness);
+// Showcase content is public and never needs account/GCS/AI middleware.
+app.get(['/factsheet.html', '/teasers/about.html'], (req, res) => {
+  res.sendFile(path.join(PUBLIC_DIR, req.path));
+});
 app.use(express.json({ limit: '2mb' }));
 app.use(cookieParser());
 app.use(attachUser);
