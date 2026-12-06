@@ -77,8 +77,7 @@ router.post('/tts', rateLimiter({ windowMs: 60_000, max: 30 }), async (req, res)
       body: JSON.stringify(payload),
     });
     if (!upstream.ok) {
-      const err = await upstream.text().catch(() => '');
-      return res.status(502).json({ error: 'tts upstream failed', detail: err.slice(0, 300) });
+      return res.status(502).json({ error: 'Speech generation is temporarily unavailable.' });
     }
     const buf = Buffer.from(await upstream.arrayBuffer());
     res.set('Content-Type', 'audio/mpeg');
@@ -95,8 +94,8 @@ router.post('/tts', rateLimiter({ windowMs: 60_000, max: 30 }), async (req, res)
         'application/json; charset=utf-8'),
     ]).catch((e) => console.warn('[tts] persist failed', e.message));
   } catch (e) {
-    console.error('[tts]', e);
-    res.status(500).json({ error: e.message });
+    console.error('[tts] request failed');
+    res.status(500).json({ error: 'Speech generation is temporarily unavailable.' });
   }
 });
 

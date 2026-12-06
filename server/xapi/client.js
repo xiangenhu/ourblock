@@ -50,7 +50,7 @@ function headers() {
 export async function sendStatement(stmt) {
   const c = config.requireLrs();
   const r = await fetch(`${c.endpoint}/statements`, { method: 'POST', headers: headers(), body: JSON.stringify(stmt) });
-  if (!r.ok) throw new Error(`[xapi] POST statements ${r.status}: ${(await r.text().catch(() => '')).slice(0, 200)}`);
+  if (!r.ok) throw new Error(`[xapi] POST statements failed (HTTP ${r.status}).`);
   return r.json().catch(() => ({}));
 }
 

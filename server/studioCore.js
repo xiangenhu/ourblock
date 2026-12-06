@@ -25,9 +25,8 @@ async function proxy(path,{body,method=body?'POST':'GET',token,signal}={}) {
  const basic='Basic '+Buffer.from(config.sko.clientId+':'+config.sko.clientSecret).toString('base64');
  const r=await fetch(config.sko.origin+'/genai'+path,{method,redirect:'error',signal:signal||AbortSignal.timeout(30000),
   headers:{'Content-Type':'application/json','X-Client-Authorization':basic,Authorization:token?'Bearer '+token:basic},...(body?{body:JSON.stringify(body)}:{})});
- const data=await r.json().catch(()=>({}));
- if(!r.ok)throw fault(data.message || 'The proxy could not complete this request.',r.status,'AI_PROXY');
- return data;
+ if(!r.ok)throw fault('The Studio service could not complete this request. Retry or reconnect if authorization has expired.',r.status,'AI_PROXY');
+ return r.json().catch(()=>({}));
 }
 async function begin(kind,owner,session,extra={}) {
  const state=random(),verifier=random();

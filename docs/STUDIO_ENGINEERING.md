@@ -120,4 +120,12 @@ Initial evidence date: 2026-12-06T14:33:12.535491+00:00.
 - GCS generation conflicts previously accumulated abandoned `fresh` results across retries, potentially repeating background translation for another writer successful registration. Each CAS transform now resets its result; only the committed attempt can return newly registered strings. Existing translations survive retries.
 - Local tests:91 total,74 PASS,17 GCS skips,zero failures. Synthetic CAS-loss fixture proves no repeated new-string authorization. Invalid-input tests assert zero storage writes; no paid translation or cache warming performed.
 - Existing dictionaries, locale persistence, translation paths and funding are preserved. U10 remains partial pending full cache/locale/role/device and live GCS acceptance.
-- Commit/PR/CI/deployment pending. Live negative validation will run only after the exact deployment is confirmed.
+- PR21 source `50b916fb8b4dd08af7c21e2797aff134801fbcfc`, merge `8bf1c42065b804cb6ae641a39fe2bb35a393d672`; Actions47670197239/47670197195 PASS; Cloud Run exact image Ready2026-12-06T16:01:08.206262Z. Seven additional browser/server hash fixtures (English/Chinese/Vietnamese/Arabic/emoji/trim/long input) passed without external calls. Live invalid-input rejection is being verified only after this exact image confirmation.
+
+## Correction 6 — E04 / U08 and E06 / U16 error and actor privacy
+
+- Native OpenAI-compatible/Anthropic/Gemini, Studio proxy, speech and LRS failure paths no longer copy raw upstream response bodies into user-facing errors or logs. Native transport/parser errors are projected to safe provider/status failures. Speech returns a generic failure without upstream details.
+- Future xAPI actor envelopes keep the stable pseudonymous account ID and omit unnecessary display names; no historical records or stream locations are modified.
+- Mocked native provider/Studio/LRS failures and real isolated speech HTTP responses verify no body reads or synthetic-secret leakage. Actor fixture verifies names/emails are absent. Local95 tests:78 PASS,17 GCS skips,zero failures. No LRS/provider traffic, paid calls or production learning writes.
+- This does not implement automatic observation, manual feedback receipt/status or maintenance. Dedicated authorized BUG/WorkBuddy configuration remains unverified; Main is never substituted for BUG.
+- Commit/PR/CI/deployment pending; real authenticated LRS receipt acceptance remains open.
