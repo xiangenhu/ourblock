@@ -37,17 +37,23 @@ try {
       await page.goto('https://allowed.example/harness?target=' + path);
       await page.frameLocator('iframe').locator('h1').first().waitFor();
     }
+    // Public showcase documents support an arbitrary third-party host.
+    for (const path of ['/factsheet.html', '/teasers/about.html']) {
+      await page.goto('https://untrusted.example/harness?target=' + path);
+      await page.frameLocator('iframe').locator('h1').first().waitFor();
+    }
     await page.goto('https://app.example/harness?target=/api/ai/callback');
     await page.frameLocator('iframe').getByText('Callback fixture', { exact: true }).waitFor();
-    for (const [parent, path] of [['https://untrusted.example', '/factsheet.html'], ['https://allowed.example', '/private'], ['https://allowed.example', '/api/ai/callback']]) {
+    for (const [parent, path] of [['https://allowed.example', '/private'], ['https://untrusted.example', '/private'], ['https://allowed.example', '/api/ai/callback']]) {
       await page.goto(parent + '/harness?target=' + path);
       assert.ok(!page.frames().some(frame => frame.url() === 'https://app.example' + path), 'disallowed frame must not load protected content');
     }
     assert.equal(remoteRequests, 0);
     await context.close();
-    console.log(JSON.stringify({ width, allowedShowcases: 2, sameOriginCallback: 'PASS', deniedFrames: 3, externalRequests: 0 }));
+    console.log(JSON.stringify({ width, allowedShowcases: 4, sameOriginCallback: 'PASS', deniedFrames: 3, externalRequests: 0 }));
   }
 } finally {
   await browser.close();
   await new Promise(resolve => server.close(resolve));
 }
+
