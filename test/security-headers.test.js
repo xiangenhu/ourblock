@@ -3,19 +3,19 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createSecurityHeaders } from '../server/securityHeaders.js';
 
-test('showcase framing allows only verified exact Studio origins; private routes deny even with spoofed headers', () => {
+test('public showcases allow third-party framing; private routes deny even with spoofed headers', () => {
   const fixture = ['https://allowed.example'];
   const middleware = createSecurityHeaders(fixture);
   const headers = path => {
     const result = {};
     middleware({ path, headers: { origin: fixture[0], referer: fixture[0] } }, { set(key, value) {
       if (typeof key === 'string') result[key] = value; else Object.assign(result, key);
-    } }, () => {});
+    }, removeHeader(key) { delete result[key]; } }, () => {});
     return result;
   };
   for (const path of ['/factsheet.html', '/teasers/about.html']) {
     const h = headers(path);
-    assert.match(h['Content-Security-Policy'], /frame-ancestors 'self' https:\/\/allowed\.example$/);
+    assert.match(h['Content-Security-Policy'], /frame-ancestors \*$/);
     assert.match(h['Content-Security-Policy'], /default-src 'none'/);
     assert.match(h['Content-Security-Policy'], /connect-src 'self'/);
     assert.equal(h['X-Frame-Options'], undefined);
@@ -36,3 +36,4 @@ test('preview registry rejects wildcards, credentials, paths, duplicates and non
   assert.doesNotThrow(() => createSecurityHeaders(registry.origins));
   assert.ok(registry.origins.includes('https://ourblock.xiangenhu.info'));
 });
+

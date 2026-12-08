@@ -13,11 +13,12 @@ export function createSecurityHeaders(origins = registry.origins) {
     "default-src 'none'", "script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:", "font-src 'self'", "connect-src 'self'", "media-src 'self'",
     "frame-src 'none'", "object-src 'none'", "base-uri 'none'", "form-action 'none'",
-    "frame-ancestors 'self' " + origins.join(' '),
+    "frame-ancestors *",
   ].join('; ');
   return function securityHeaders(req, res, next) {
     res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
     if (publicPages.has(req.path)) {
+      res.removeHeader('X-Frame-Options');
       res.set('Content-Security-Policy', showcase);
     } else if (req.path === '/api/ai/callback') {
       // Existing AI setup returns into an app-owned same-origin iframe.
@@ -31,3 +32,4 @@ export function createSecurityHeaders(origins = registry.origins) {
 }
 
 export const securityHeaders = createSecurityHeaders();
+
