@@ -1,5 +1,5 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';import {createStudioService} from '../server/studioCore.js';
-function fixture(){const data=new Map(),calls=[],key=p=>p.join('/');let guestVision=false,active=true,smtpMismatch=false,mediaUncertain=false,opState='uncertain';let document={schemaVersion:'2.0.0',revision:1,capacities:{text:{primary:'text-current'},speech:{primary:'voice-current'}}};const user={id:10,email:'owner@example.invalid',role:'resident'};
+function fixture(){const data=new Map(),calls=[],key=p=>p.join('/');let guestVision=false,active=true,smtpMismatch=false,mediaUncertain=false,opState='uncertain';let document={schemaVersion:'2.0.0',revision:1,connections:[{id:'legacy-image',capability:'image',model:'unchanged-image'}],capacities:{image:{connectionIds:['legacy-image'],defaultConnectionId:'legacy-image',fallbackConnectionIds:[],fallbackMode:'manual'},text:{primary:'text-current'},speech:{primary:'voice-current'}}};const user={id:10,email:'owner@example.invalid',role:'resident'};
  const storage={async getJson(p){return structuredClone(data.get(key(p))||null);},async putJson(p,v){data.set(key(p),structuredClone(v));},async createJson(p,v){if(data.has(key(p)))throw Error('exists');data.set(key(p),structuredClone(v));},async updateJson(p,fn){const v=fn(structuredClone(data.get(key(p))||null));assert.ok(!v?.then,'Storage mutation must be synchronous');data.set(key(p),structuredClone(v));return structuredClone(v);}};
  const config={appUrl:'https://ourblock.xiangenhu.info',sko:{enabled:true,origin:'https://oauth.skoonline.org',clientId:'ourblock',clientSecret:'synthetic-app-secret',encryptionKey:'12'.repeat(32),smtpEnabled:true}};
  const service=createStudioService({config,storage,resolveSession:async session=>active&&session==='original-session'?user:null,fetchImpl:async(url,options)=>{const body=options.body?JSON.parse(options.body):null;calls.push({url,body,options});const path=new URL(url).pathname;
@@ -18,7 +18,7 @@ function fixture(){const data=new Map(),calls=[],key=p=>p.join('/');let guestVis
  return {data,calls,storage,service,user,setGuestVision:v=>{guestVision=v;},setActive:v=>{active=v;},setMismatch:v=>{smtpMismatch=v;},setMediaUncertain:v=>{mediaUncertain=v;},setOperationState:v=>{opState=v;},actor:{kind:'personal',id:'10',session:'original-session'}};
 }
 const tokens={access_token:'private-access',refresh_token:'private-refresh',expires_in:900};
-test('full v2 text/speech save and readback preserve actual routing, personal vision input and owner authority',async()=>{const f=fixture();await f.service.saveGrant('10',tokens);const profile=await f.service.settings('10');assert.equal(profile.selectedProviderId,'text-current');assert.equal(profile.providers[1].capability,'speech');assert.ok(f.calls.at(-1).url.endsWith('?configuration_version=2'));const saved={...profile.capacityConfiguration,revision:2,capacities:{text:{primary:'text-current',fallbacks:[]},speech:{primary:'voice-current',fallbacks:[]}}};await f.service.capacities('10',saved);assert.deepEqual((await f.service.settings('10')).capacityConfiguration,saved);
+test('full v2 text/speech save and readback preserve actual routing, personal vision input and owner authority',async()=>{const f=fixture();await f.service.saveGrant('10',tokens);const profile=await f.service.settings('10');assert.equal(profile.selectedProviderId,'text-current');assert.equal(profile.providers[1].capability,'speech');assert.ok(f.calls.at(-1).url.endsWith('?configuration_version=2'));const saved={...profile.capacityConfiguration,capacities:{...profile.capacityConfiguration.capacities,text:{primary:'text-current',fallbacks:[]},speech:{primary:'voice-current',fallbacks:[]}}};await f.service.capacities('10',saved);assert.deepEqual((await f.service.settings('10')).capacityConfiguration,saved);
  const image={mediaType:'image/png',base64:Buffer.from('synthetic-image').toString('base64')};const answer=await f.service.aiContext.run(f.actor,()=>f.service.personalCompletion({system:'Synthetic',user:'Describe',image,maxTokens:360}));assert.equal(answer.text,'Personal image understanding');const call=f.calls.at(-1);assert.equal(call.body.connection,'text-current');assert.deepEqual(call.body.messages[1].content,[{type:'text',text:'Describe'},{type:'image_url',image_url:{url:'data:image/png;base64,'+image.base64}}]);assert.doesNotMatch(JSON.stringify(profile),/private-access|private-refresh|synthetic-app-secret/);
  f.setActive(false);const before=f.calls.length;await assert.rejects(f.service.aiContext.run(f.actor,()=>f.service.personalCompletion({user:'private'})),{code:'STUDIO_REQUIRED'});assert.equal(f.calls.length,before);
 });
@@ -28,3 +28,49 @@ test('SMTP is self-only, receipt-matched, encrypted and idempotent across succes
  const g=fixture();await g.service.saveReceipt('original-session','10','synthetic-receipt',300);g.setMismatch(true);await assert.rejects(g.service.smtpTest(g.user,'original-session',requestId),/matching receipt/);g.setMismatch(false);await assert.rejects(g.service.smtpTest(g.user,'original-session',requestId),{code:'SMTP_UNCERTAIN'});assert.equal(g.calls.filter(c=>c.url.endsWith('/smtp/send')).length,1);
 });
 test('disconnecting during first or existing embedded setup cannot resurrect private grants',async()=>{for(const prior of [false,true]){const f=fixture();if(prior)await f.service.saveGrant('10',tokens);await f.service.saveReceipt('original-session','10','synthetic-receipt',300);const nonce='n'.repeat(43);await f.service.handoff(f.user,'original-session',nonce);const start=f.calls.at(-1);assert.deepEqual(start.body.intended_uses,['text','speech']);await f.service.disconnect('10');await assert.rejects(f.service.completeAI(start.body.state,nonce,'synthetic-code',async()=>f.user),/authorization changed/);assert.equal((await f.service.settings('10')).linked,false);}});
+
+import {test as capacityTest} from 'node:test';
+import capacityAssert from 'node:assert/strict';
+import {preserveExtraCapacities} from '../server/capacity-preservation.mjs';
+
+function legacyCapacityFixture() {
+ const current={schemaVersion:'2.0.0',revision:7,scope:{kind:'application',appId:'synthetic-owned-app'},connections:[{id:'old-text',capability:'text',model:'old'},{id:'new-text',capability:'text',model:'new'},{id:'legacy-image',capability:'image',model:'retained'},{id:'unused-image',capability:'image',model:'retained-unused'}],capacities:{text:{connectionIds:['old-text','new-text'],defaultConnectionId:'old-text',fallbackConnectionIds:['new-text'],fallbackMode:'manual'},image:{connectionIds:['legacy-image'],defaultConnectionId:'legacy-image',fallbackConnectionIds:[],fallbackMode:'manual'}}};
+ const proposed=structuredClone(current);proposed.capacities.text.defaultConnectionId='new-text';proposed.capacities.text.fallbackConnectionIds=['old-text'];proposed.connections.reverse();
+ return {current,proposed};
+}
+capacityTest('full SDK v2 save edits declared text while retaining unchanged legacy image capacity and inventory',()=>{
+ const {current,proposed}=legacyCapacityFixture();const snapshot=structuredClone(current);
+ capacityAssert.equal(preserveExtraCapacities(proposed,current,["text","speech"]),proposed);
+ capacityAssert.deepEqual(current,snapshot);capacityAssert.deepEqual(proposed.capacities.image,current.capacities.image);
+ capacityAssert.equal(proposed.capacities.text.defaultConnectionId,'new-text');
+});
+capacityTest('undeclared capacity edits, additions and removals are rejected against fresh authority',()=>{
+ for(const mutation of ['edit','remove','add']){const {current,proposed}=legacyCapacityFixture();
+ if(mutation==='edit')proposed.capacities.image.defaultConnectionId=null;
+ if(mutation==='remove')delete proposed.capacities.image;
+ if(mutation==='add')proposed.capacities.video=null;
+ capacityAssert.throws(()=>preserveExtraCapacities(proposed,current,["text","speech"]),error=>error.status===403);}
+});
+capacityTest('legacy connection inventory cannot be edited, removed, relabeled or expanded',()=>{
+ for(const mutation of ['edit','remove','relabel','add']){const {current,proposed}=legacyCapacityFixture();
+ const connection=proposed.connections.find(c=>c.id==='unused-image');
+ if(mutation==='edit')connection.model='changed';
+ if(mutation==='remove')proposed.connections=proposed.connections.filter(c=>c!==connection);
+ if(mutation==='relabel')connection.capability='text';
+ if(mutation==='add')proposed.connections.push({id:'new-image',capability:'image',model:'injected'});
+ capacityAssert.throws(()=>preserveExtraCapacities(proposed,current,["text","speech"]),error=>error.status===403);}
+});
+capacityTest('stale revision, another application and unavailable fresh configuration fail closed',()=>{
+ const {current,proposed}=legacyCapacityFixture();
+ capacityAssert.throws(()=>preserveExtraCapacities({...proposed,revision:6},current,["text","speech"]),error=>error.status===409);
+ capacityAssert.throws(()=>preserveExtraCapacities({...proposed,scope:{kind:'application',appId:'other-app'}},current,["text","speech"]),error=>error.status===409);
+ capacityAssert.throws(()=>preserveExtraCapacities(proposed,null,["text","speech"]),error=>error.status===409);
+});
+
+test('retained image metadata does not authorize undeclared selection or routing',async()=>{
+ const f=fixture();await f.service.saveGrant('10',tokens);
+ const count=f.calls.length;
+ await assert.rejects(f.service.select('10','legacy-image','image'),e=>e.status===403);
+ await assert.rejects(f.service.routing('10',{capability:'image',primary:'legacy-image',backups:[]}),e=>e.status===403);
+ assert.equal(f.calls.length,count);
+});
