@@ -25,7 +25,7 @@ export function bindAccountLauncher(host, { api, t = text => text, load = loadSt
         smtp:{load:()=>api.get('/api/studio/email'),actions:[{label:'Email me a test',run:async()=>{requestId??=crypto.randomUUID();try{const result=await api.post('/api/studio/email/test',{requestId});requestId=null;return result;}catch(error){if(error.status&&error.status<500&&error.status!==409)requestId=null;throw error;}}}]},
         genai:{
           capabilities:['text','speech'],
-          load:()=>api.get('/api/studio/ai/settings'),refreshConnections:()=>api.get('/api/studio/ai/settings'),saveCapacities:document=>api.put('/api/studio/ai/capacities',document),saveRouting:(capability,route)=>api.put('/api/studio/ai/routing',{capability,...route}),
+          load:()=>api.get('/api/studio/ai/settings'),refreshConnections:()=>api.get('/api/studio/ai/settings'),saveCapacities:(document,options)=>api.put('/api/studio/ai/capacities'+(options?.capabilities===undefined?'':'/intent/'+encodeURIComponent(options.capabilities.join(',')||'none')),document),saveRouting:(capability,route)=>api.put('/api/studio/ai/routing',{capability,...route}),
           connect, add:connect, edit:connect,
           select:(connection,capability)=>api.put('/api/studio/ai/selection',{connection,capability}),
           disconnect:()=>api.post('/api/studio/ai/disconnect',{})

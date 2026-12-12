@@ -1,3 +1,4 @@
+import {activatedCapacities} from './capacity-save-intent.mjs';
 import {preserveExtraCapacities} from './capacity-preservation.mjs';
 import { randomBytes, randomUUID, createHash, createCipheriv, createDecipheriv } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -164,7 +165,17 @@ async function routing(owner,{primary,backups,capability}) {
  await setMode(owner,'personal',capability);return {ok:true};
 }
 async function assertActor(actor){if(!actor?.id)throw fault('Sign in again.',401);if(actor.session&&resolveSession){const current=await resolveSession(actor.session);if(!current||String(current.id)!==String(actor.id))throw fault('The initiating Studio session ended.',401,'STUDIO_REQUIRED');}return actor;}
-async function capacities(owner,document){const before=await settings(owner);preserveExtraCapacities(document,before.capacityConfiguration,['text','speech']);const result=await proxy('/v2/capacities',{token:await access(owner),method:'PUT',body:document});for(const cap of ['text','speech'])if(JSON.stringify(document.capacities[cap])!==JSON.stringify(before.capacityConfiguration?.capacities?.[cap]))await setMode(owner,'personal',cap);return result;}
+async function capacities(owner,document,options){
+ const before=await settings(owner);preserveExtraCapacities(document,before.capacityConfiguration,['text','speech']);
+ const activated=activatedCapacities(document,before.capacityConfiguration,options),token=await access(owner),snapshot=await grant(owner);
+ if(!snapshot?.sealed||snapshot.revoked)throw fault('AI authorization changed. Reopen Profile & AI.',409);
+ const result=await proxy('/v2/capacities',{token,method:'PUT',body:document});
+ if(activated.length)await storage.updateJson(parts('grants',owner),old=>{
+  if(!old?.sealed||old.revoked||old.revision!==snapshot.revision)throw fault('AI authorization or funding changed. Refresh Profile & AI.',409);
+  return {...old,...(activated.includes('text')?{mode:'personal'}:{}),modes:{...old.modes,...Object.fromEntries(activated.map(cap=>[cap,'personal']))},revision:randomUUID()};
+ });
+ return result;
+}
 const guestId=value=>{if(typeof value!=='string'||!/^[A-Za-z0-9_-]{16,128}$/.test(value))throw fault('Guest AI is initializing. Reload and try again.',409,'GUEST_ID');return value;};
 const guestStatus=(id,capability='text')=>{if(!['text','speech'].includes(capability))throw fault('Choose text or speech.');return proxy('/services/guest/status',{body:{guestId:guestId(id),capability}});};
 async function personalCompletion({system,user,image,maxTokens,signal}) {

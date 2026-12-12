@@ -76,6 +76,10 @@ test('new session uses central secure setup handoff and real selection/disconnec
   })});
   const container={synthetic:true},signal=new AbortController().signal,onReady=()=>{};await flush();await options.genai.connect({container,signal,onReady});assert.equal(opened.handoff,handoff);assert.equal(opened.container,container);assert.equal(opened.signal,signal);assert.equal(opened.onReady,onReady);
   assert.equal(opened.gatewayOrigin,'https://oauth.skoonline.org');
+  const document={schemaVersion:'2.0.0',capacities:{text:{},speech:{}}};
+  await options.genai.saveCapacities(document,{capabilities:['speech']});assert.equal(calls.at(-1).path,'/api/studio/ai/capacities/intent/speech');assert.equal(calls.at(-1).body,document);
+  await options.genai.saveCapacities(document,{capabilities:[]});assert.equal(calls.at(-1).path,'/api/studio/ai/capacities/intent/none');
+  await options.genai.saveCapacities(document);assert.equal(calls.at(-1).path,'/api/studio/ai/capacities');calls.splice(1);
   await options.genai.select('chosen','text');await options.genai.disconnect();
   assert.deepEqual(calls.map(c=>c.path),['/api/studio/ai/link','/api/studio/ai/selection','/api/studio/ai/disconnect']);
   assert.deepEqual(calls[1].body,{connection:'chosen',capability:'text'});binding.destroy();

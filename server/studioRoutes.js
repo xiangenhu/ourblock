@@ -1,3 +1,4 @@
+import {parseCapacityIntent} from './capacity-save-intent.mjs';
 import { Router } from 'express';
 import { randomBytes } from 'node:crypto';
 import { requireAuth } from './auth.js';
@@ -51,7 +52,7 @@ studioRouter.post('/studio/ai/link',wrap(async(req,res)=>{
   catch(error) { if(error.code==='AI_LOGIN_REQUIRED') return res.json({loginUrl:'/api/auth/google/start'}); throw error; }
 }));
 studioRouter.put('/studio/ai/selection',modern,wrap(async(req,res)=>res.json(await service.select(service.principal(req.user),req.body.connection,req.body.capability))));
-studioRouter.put('/studio/ai/capacities',modern,wrap(async(req,res)=>res.json(await service.capacities(service.principal(req.user),req.body))));
+studioRouter.put(['/studio/ai/capacities','/studio/ai/capacities/intent/:capabilities'],modern,wrap(async(req,res)=>res.json(await service.capacities(service.principal(req.user),req.body,parseCapacityIntent(req.params.capabilities)))));
 studioRouter.put('/studio/ai/routing',modern,wrap(async(req,res)=>res.json(await service.routing(service.principal(req.user),req.body))));
 studioRouter.get('/studio/ai/operations/:id',modern,wrap(async(req,res)=>res.json(await service.inspectOperation(service.principal(req.user),req.params.id))));
 studioRouter.get('/studio/email',modern,wrap(async(req,res)=>res.json(service.smtpStatus(req.user))));
