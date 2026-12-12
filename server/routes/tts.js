@@ -12,6 +12,7 @@
  *   - 415 for languages without voice coverage, so the client can trust meta.tts === false and
  *     hide the chip without burning a miss + a failed upstream call.
  */
+import {speech} from '../studioService.js';
 import express from 'express';
 import crypto from 'crypto';
 import store from '../store/gcs.js';
@@ -50,6 +51,7 @@ router.post('/tts', rateLimiter({ windowMs: 60_000, max: 30 }), async (req, res)
     const instructions = (typeof b.instructions === 'string' ? b.instructions.trim() : '').slice(0, 500);
     const effectiveInstr = TTS_SUPPORTS_INSTRUCTIONS(model) ? instructions : '';
 
+    const central=await speech(text);if(central){res.set({'Content-Type':central.contentType,'Cache-Control':'private, no-store','X-TTS-Cache':'miss','X-TTS-Cache-Key':central.requestId});return res.send(central.audio);}
     const key = ttsCacheKey({ model, voice, lang, instructions: effectiveInstr, text });
     res.set('X-TTS-Cache-Key', key);
 
@@ -95,7 +97,7 @@ router.post('/tts', rateLimiter({ windowMs: 60_000, max: 30 }), async (req, res)
     ]).catch((e) => console.warn('[tts] persist failed', e.message));
   } catch (e) {
     console.error('[tts] request failed');
-    res.status(500).json({ error: 'Speech generation is temporarily unavailable.' });
+    res.status(e.status||500).json({ error: e.expose?e.message:'Speech generation is temporarily unavailable.',code:e.code });
   }
 });
 

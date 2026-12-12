@@ -99,7 +99,7 @@ test('AI iframe route precedes normal auth but delegates browser and durable-ses
  vm.runInNewContext(source,context);
  const index=registrations.findIndex(r=>r.path==='/ai/callback');
  assert.ok(index>=0&&index<registrations.findIndex(r=>r.args.includes(requireAuth)));
- const res={set(value){this.headers=value;return this;},clearCookie(...args){this.cleared=args;},type(){return this;},send(value){this.body=value;}};
+ const res={status(n){this.statusCode=n;return this;},set(value){this.headers=value;return this;},clearCookie(...args){this.cleared=args;},type(){return this;},send(value){this.body=value;}};
  await registrations[index].args[0]({query:{state:'state',code:'code'},cookies:{ob_ai_setup:'proof'}},res);
  assert.deepEqual(calls[0],['state','proof','code',resolveStudioSession]);
  assert.match(res.body,/data-result="connected"/);

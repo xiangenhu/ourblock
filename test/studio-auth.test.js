@@ -8,7 +8,7 @@ test('personal completion projects gateway token measurements into canonical acc
  const f=fixture();
  const service=createStudioService({config:f.config,storage:f.storage,fetchImpl:async url=>{
   let payload;
-  if(url.endsWith('/v1/connections'))payload={connections:[{id:'fixture-model',provider:'openai',model:'fixture',capability:'text'}],defaults:{text:'fixture-model'}};
+  if(new URL(url).pathname.endsWith('/v1/connections'))payload={connections:[{id:'fixture-model',provider:'openai',model:'fixture',capability:'text'}],defaults:{text:'fixture-model'}};
   else if(url.endsWith('/v1/chat/completions'))payload={content:'Synthetic reply',usage:{inputTokens:12,outputTokens:3,totalTokens:15}};
   else throw Error('unexpected network path');
   return {ok:true,json:async()=>payload};
@@ -72,7 +72,7 @@ test('AI setup receipt requires the original session and account',async()=>{
  const body=JSON.parse(f.calls[0].options.body);
  assert.equal(body.receipt,'receipt');assert.equal(body.expected_email,'owner@example.org');
  assert.equal(body.redirect_uri,'https://ourblock.xiangenhu.info/api/ai/callback');
- assert.equal(body.code_challenge_method,'S256');assert.deepEqual(body.intended_uses,['text']);
+ assert.equal(body.code_challenge_method,'S256');assert.deepEqual(body.intended_uses,['text','speech']);
 });
 test('disabled configuration never dispatches gateway requests',async()=>{
  const f=fixture(false);await assert.rejects(f.service.proxy('/services/oauth/start',{body:{}}),/not enabled/);

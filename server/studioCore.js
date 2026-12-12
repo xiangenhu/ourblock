@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID, createHash, createCipheriv, createDecipheriv } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
-export function createStudioService({config,storage,fetchImpl=fetch}) {
+export function createStudioService({config,storage,fetchImpl=fetch,resolveSession}) {
 const fetch=fetchImpl;
 // Server-only proxy integration. Durable secrets use authenticated encryption in GCS.
 const principal = user => String(user.id); // Immutable account ID; grants survive ordinary sign-out.
@@ -79,8 +79,8 @@ async function handoff(user,session,browserNonce) {
  if(typeof browserNonce!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(browserNonce))throw fault('Missing setup browser binding.');
  const record=await storage.getJson(parts('receipts',session));
  if(!record||record.owner!==String(user.id)||record.expires<=Date.now())throw fault('Sign in again through Google using the same Our Block account to enable secure AI setup.',401,'AI_LOGIN_REQUIRED');
- const tx=await begin('ai',String(user.id),session,{browserHash:hash(browserNonce)});
- return proxy('/services/sso/start',{body:{...tx,receipt:unseal(session,record.sealed),expected_email:user.email,intended_uses:['text']}});
+ const tx=await begin('ai',String(user.id),session,{browserHash:hash(browserNonce),grantRevision:(await grant(String(user.id)))?.revision||null});
+ return proxy('/services/sso/start',{body:{...tx,receipt:unseal(session,record.sealed),expected_email:user.email,intended_uses:['text','speech']}});
 }
 async function completeAI(state,browserNonce,code,resolveSession) {
  if(typeof state!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(state)||typeof browserNonce!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(browserNonce)||typeof code!=='string'||!code||code.length>256)throw fault('Invalid setup response.');
@@ -92,19 +92,19 @@ async function completeAI(state,browserNonce,code,resolveSession) {
  const tokens=await proxy('/oauth/token',{body:{grant_type:'authorization_code',code,redirect_uri:callback('ai'),code_verifier:tx.verifier}});
  const current=await resolveSession(pending.session);
  if(!current||String(current.id)!==pending.owner)throw fault('The initiating session is no longer valid.');
- await saveGrant(pending.owner,tokens);
+ await saveGrant(pending.owner,tokens,{expectedRevision:tx.extra.grantRevision});
 }
 const tokenShape=data=>{
  if(typeof data.access_token!=='string'||typeof data.refresh_token!=='string')throw fault('The proxy returned incomplete authorization.',502);
  return {...data,expiresAt:Date.now()+Math.max(0,Number(data.expires_in)||0)*1000};
 };
-async function saveGrant(owner,data) {
+async function saveGrant(owner,data,{expectedRevision}={}) {
  const tokens=tokenShape(data);
- await storage.updateJson(parts('grants',owner),()=>({sealed:seal(owner,tokens),id:randomUUID(),mode:'personal',revision:randomUUID()}));
+ await storage.updateJson(parts('grants',owner),old=>{if(expectedRevision!==undefined&&(old?.revision||null)!==expectedRevision)throw fault('AI authorization changed. Reopen Profile & AI.',409);return {sealed:seal(owner,tokens),id:randomUUID(),mode:old?.mode||'personal',modes:old?.modes||{},revision:randomUUID()};});
 }
 const grant = owner => storage.getJson(parts('grants',owner));
-async function setMode(owner,mode) {
- await storage.updateJson(parts('grants',owner),old=>({...old,mode,revision:randomUUID()}));
+async function setMode(owner,mode,capability='text') {
+ await storage.updateJson(parts('grants',owner),old=>({...old,...(capability==='text'?{mode}:{}),modes:{...old?.modes,[capability]:mode},revision:randomUUID()}));
 }
 async function disconnect(owner) {
  await storage.updateJson(parts('grants',owner),()=>({mode:'app',revoked:true,revision:randomUUID()}));
@@ -138,53 +138,72 @@ async function settings(owner) {
  const doc=await grant(owner);
  const result={configured:config.sko.enabled,linked:!!doc?.sealed&&!doc.revoked,providers:[],defaults:{},routing:{},selectedProviderId:null,mode:doc?.mode||'app'};
  if(!result.linked)return result;
- const payload=await proxy('/v1/connections',{token:await access(owner)});
+ const payload=await proxy('/v1/connections?configuration_version=2',{token:await access(owner)});
  const metadata=new Map((payload.configuration?.connections||[]).map(p=>[p.id,p]));
  result.providers=[...(payload.connections||[]),...(payload.hosted||[]).map(p=>({...p,id:'hosted:'+p.id}))].map(p=>({
   id:p.id,name:p.label||p.name||p.provider||p.id,model:p.model,capability:p.capability||'text',
-  source:metadata.get(p.id)?.source||(p.id.startsWith('hosted:')?'hosted':p.provider==='local'?'local':'personal')
+  available:p.available!==false,format:typeof p.settings?.format==='string'?p.settings.format:null,source:metadata.get(p.id)?.source||p.source||(p.id.startsWith('hosted:')?'hosted':p.provider==='local'?'local':'personal')
  }));
- result.defaults=payload.defaults||{};result.routing=payload.routing||{};
- result.selectedProviderId=result.defaults.text||payload.defaultConnection||null;
- result.selectionUnavailable=!!result.selectedProviderId&&!result.providers.some(p=>p.id===result.selectedProviderId);
- if(doc.mode==='app')result.selectedProviderId=null;
+ result.defaults=payload.defaults||{};result.routing=payload.routing||{};result.capacityConfiguration=payload.capacityConfiguration;
+ result.selectedProviderId=Object.hasOwn(result.routing,'text')?result.routing.text.primary||null:result.defaults.text||payload.defaultConnection||null;
+ result.selectionUnavailable=!!result.routing.text?.needsDefault||!!result.selectedProviderId&&!result.providers.some(p=>p.id===result.selectedProviderId);
+ if((doc.modes?.text||doc.mode)==='app')result.selectedProviderId=null;
  result.importedCapacities=result.selectedProviderId&&!result.selectionUnavailable?['text']:[];
  return result;
 }
 async function select(owner,connection,capability='text') {
  await proxy('/v1/selection',{token:await access(owner),method:'PUT',body:{connection,capability}});
- await setMode(owner,'personal');return {ok:true};
+ await setMode(owner,'personal',capability);return {ok:true};
 }
 async function routing(owner,{primary,backups,capability}) {
  if(!primary)throw fault('Include at least one model.');
  await proxy('/v1/routing',{token:await access(owner),method:'PUT',body:{primary,backups,capability}});
- await setMode(owner,'personal');return {ok:true};
+ await setMode(owner,'personal',capability);return {ok:true};
 }
+async function assertActor(actor){if(!actor?.id)throw fault('Sign in again.',401);if(actor.session&&resolveSession){const current=await resolveSession(actor.session);if(!current||String(current.id)!==String(actor.id))throw fault('The initiating Studio session ended.',401,'STUDIO_REQUIRED');}return actor;}
+async function capacities(owner,document){if(document?.schemaVersion!=='2.0.0'||!document.capacities||Object.keys(document.capacities).some(c=>!['text','speech'].includes(c)))throw fault('Choose a declared text or speech capacity.');const before=await settings(owner);const result=await proxy('/v2/capacities',{token:await access(owner),method:'PUT',body:document});for(const cap of ['text','speech'])if(JSON.stringify(document.capacities[cap])!==JSON.stringify(before.capacityConfiguration?.capacities?.[cap]))await setMode(owner,'personal',cap);return result;}
+const guestId=value=>{if(typeof value!=='string'||!/^[A-Za-z0-9_-]{16,128}$/.test(value))throw fault('Guest AI is initializing. Reload and try again.',409,'GUEST_ID');return value;};
+const guestStatus=(id,capability='text')=>{if(!['text','speech'].includes(capability))throw fault('Choose text or speech.');return proxy('/services/guest/status',{body:{guestId:guestId(id),capability}});};
 async function personalCompletion({system,user,image,maxTokens,signal}) {
- const actor=aiContext.getStore();
- if(image||!config.sko.enabled||!actor?.id||actor.imp)return null;
- const doc=await grant(actor.id);
- if(!doc || doc.mode==='app')return null;
- // An explicit personal selection cannot silently change payer after a revoked
- // grant, interrupted setup or disconnect/selection race. Only app mode opts in
- // to the existing app-funded path.
+ const actor=aiContext.getStore();if(!actor)return null;
+ if(image&&actor.kind==='guest'&&Buffer.byteLength(String(image.base64||''),'base64')>2*1024*1024)throw fault('Choose an image no larger than 2 MiB for central vision.',413,'AI_IMAGE_LIMIT');
+ const messages=[{role:'system',content:system||''},{role:'user',content:image?[{type:'text',text:String(user||'')},{type:'image_url',image_url:{url:'data:'+image.mediaType+';base64,'+image.base64}}]:String(user||'')}];
+ if(actor.kind==='guest'){const status=await guestStatus(actor.guestId,'text');if(image&&status.imageUnderstanding?.available!==true)throw fault('Guest photo understanding is unavailable until central image funding is configured. Sign in with a personal image-capable text model, or write a description manually.',409,'GUEST_VISION_UNAVAILABLE');if(status.available!==true)throw fault('Central guest text AI is unavailable or exhausted.',409,'GUEST_AI');const result=await proxy('/services/guest/execute',{signal,body:{guestId:guestId(actor.guestId),capability:'text',messages,maxTokens:Math.min(maxTokens||2000,status.maxTokens||2000),requestId:randomUUID()}});if(result.truncated||typeof result.content!=='string'||!result.content.trim())throw fault('Central guest AI returned no complete answer.',502);return {text:result.content,provider:'studio-guest',model:result.model,usage:result.usage||{}};}
+ await assertActor(actor);const doc=await grant(actor.id);if(!doc||(doc.modes?.text||doc.mode)==='app')return null;if(image&&Buffer.byteLength(String(image.base64||''),'base64')>2*1024*1024)throw fault('Choose an image no larger than 2 MiB for central vision.',413,'AI_IMAGE_LIMIT');
  if(!doc.sealed||doc.revoked)throw fault('Personal AI authorization is unavailable. Reconnect it or explicitly choose app-provided AI.',409,'AI_UNLINKED');
- const profile=await settings(actor.id);
- if(profile.selectionUnavailable||!profile.selectedProviderId)throw fault('Choose an authorized text model in Profile & AI.',409);
- const model=profile.providers.find(p=>p.id===profile.selectedProviderId);
- const result=await proxy('/v1/chat/completions',{token:await access(actor.id),signal,body:{
-  connection:model.id,requestId:new Date().toISOString().slice(0,7)+'_'+randomUUID(),
-  messages:[{role:'system',content:system},{role:'user',content:user}],maxTokens:maxTokens||2000
- }});
- return {text:result.content,provider:'sko:'+model.source,model:model.model,usage:{prompt_tokens:result.usage?.inputTokens??result.usage?.prompt_tokens,completion_tokens:result.usage?.outputTokens??result.usage?.completion_tokens,total_tokens:result.usage?.totalTokens??result.usage?.total_tokens}};
+ const profile=await settings(actor.id);if(profile.selectionUnavailable||!profile.selectedProviderId)throw fault('Choose an authorized text model in Profile & AI.',409);const model=profile.providers.find(p=>p.id===profile.selectedProviderId);if(image&&model?.source==='hosted')throw fault('Choose a personal or local text model for photo understanding. Studio-funded image understanding is not yet priced.',409,'HOSTED_VISION_UNAVAILABLE');
+ const result=await proxy('/v1/chat/completions',{token:await access(actor.id),signal,body:{connection:model.id,requestId:new Date().toISOString().slice(0,7)+'_'+randomUUID(),messages,maxTokens:maxTokens||2000}});
+ if(result.truncated||typeof result.content!=='string'||!result.content.trim())throw fault('Your selected AI returned no complete answer.',502);return {text:result.content,provider:'sko:'+model.source,model:model.model,usage:{prompt_tokens:result.usage?.inputTokens??result.usage?.prompt_tokens,completion_tokens:result.usage?.outputTokens??result.usage?.completion_tokens,total_tokens:result.usage?.totalTokens??result.usage?.total_tokens}};
+}
+const operationId=()=>new Date().toISOString().slice(0,7)+'_'+randomUUID();
+const operationParts=(owner,id)=>parts('operations',owner+'\0'+id);
+async function inspectOperation(owner,id){if(!/^\d{4}-\d{2}_[A-Za-z0-9-]{36}$/.test(id||''))throw fault('Invalid operation ID.');const row=await storage.getJson(operationParts(owner,id));if(!row)throw fault('No such operation for your account.',404);const result=await proxy('/v1/operations/'+encodeURIComponent(id),{token:await access(owner)});if(['completed','failed'].includes(result.state)){await storage.updateJson(operationParts(owner,id),old=>({...old,state:result.state}));if(row.group)await storage.updateJson(row.group,old=>old?.requestId===id?{...old,state:result.state}:old);}return result;}
+async function speech(text){const actor=aiContext.getStore();if(!actor)return null;let owner,connection,token;
+ if(actor.kind==='guest'){const state=await guestStatus(actor.guestId,'speech');if(state.available!==true)throw fault('Central guest speech is unavailable or exhausted.',409);owner='guest:'+guestId(actor.guestId);}
+ else{await assertActor(actor);owner=actor.id;const profile=await settings(owner);const route=profile.routing.speech;connection=route?.primary||profile.defaults.speech;const selected=profile.providers.find(p=>p.id===connection&&p.capability==='speech');if(!profile.linked||!connection||route?.needsDefault||!selected||selected.available===false)throw fault('Choose an authorized speech default in Profile & AI.',409);if(selected.format&&!['mp3','wav','opus','aac','flac'].includes(selected.format))throw fault('Choose MP3, WAV, Opus, AAC or FLAC for browser speech playback.',409);token=await access(owner);}
+ const requestId=operationId(),group=parts('speech-intents',owner+'\0'+connection+'\0'+text),op=operationParts(owner,requestId);
+ await storage.updateJson(group,old=>{if(old&&['pending','uncertain'].includes(old.state))throw fault('The prior speech request is unconfirmed. Inspect '+old.requestId+' before retrying.',409,'AI_UNCERTAIN');return {requestId,state:'pending'};});
+ try{await storage.createJson(op,{requestId,state:'pending',capability:'speech',connection:connection||null,group});const result=await proxy(actor.kind==='guest'?'/services/guest/execute':'/v1/execute',{token,body:{requestId,capability:'speech',input:{input:text},...(connection?{connection}:{guestId:actor.guestId})}});const format=result.output?.format||'mp3',audio=result.output?.audio;if(typeof audio!=='string'||!audio||!/^[A-Za-z0-9+/]*={0,2}$/.test(audio)||!['mp3','wav','opus','aac','flac'].includes(format))throw fault('Speech returned no supported audio.',502);await storage.updateJson(op,old=>({...old,state:'completed'}));await storage.updateJson(group,old=>({...old,state:'completed'}));return {audio:Buffer.from(audio,'base64'),requestId,format,model:result.model,contentType:{mp3:'audio/mpeg',wav:'audio/wav',opus:'audio/ogg',aac:'audio/aac',flac:'audio/flac'}[format]};}
+ catch(error){const state=[400,401,403,404,422].includes(error.status)?'failed':'uncertain';await Promise.allSettled([storage.updateJson(op,old=>({...old,requestId,state})),storage.updateJson(group,old=>({...old,state}))]);throw fault(state==='failed'?'Reconnect Profile & AI with speech consent and verify its speech configuration.':'Speech completion was not confirmed. Inspect '+requestId+' before retrying.',state==='failed'?409:502,state==='failed'?'AI_SPEECH_SETUP':'AI_UNCERTAIN');}
+}
+const smtpStatus=user=>({configured:config.sko.enabled&&config.sko.smtpEnabled!==false,transport:'proxy',deliveryVerified:false,details:[user.email],message:'Central Studio SMTP is configured. Inbox delivery has not been tested.'});
+async function smtpTest(user,session,requestId){if(!/^[A-Za-z0-9_-]{16,100}$/.test(requestId||''))throw fault('Provide a stable email test request ID.');if(config.sko.smtpEnabled===false)throw fault('Shared SMTP is disabled.',503);if(resolveSession){const current=await resolveSession(session);if(!current||String(current.id)!==String(user.id)||current.email!==user.email)throw fault('The initiating account session ended.',401);}
+ const owner=principal(user),receipt=await storage.getJson(parts('receipts',session));if(!receipt||receipt.owner!==owner)throw fault('Sign in again before testing your own email.',401);const key=parts('smtp-tests',owner+'\0'+requestId);let prior;
+ await storage.updateJson(key,old=>{if(old){prior=unseal(owner,old.sealed);if(prior.state!=='failed'||prior.to!==user.email)return old;prior=null;}return {sealed:seal(owner,{requestId,to:user.email,state:'pending',createdAt:Date.now()})};});
+ if(prior){if(prior.to!==user.email)throw fault('This email receipt belongs to a different verified address.',409);if(prior.state==='sent')return {ok:true,requestId,deliveryVerified:false,duplicate:true};throw fault('Email submission is unconfirmed. Check delivery before retrying.',409,'SMTP_UNCERTAIN');}
+ let dispatched=false;try{await storage.updateJson(parts('smtp-limit',owner),old=>{if(old?.next>Date.now())throw fault('Wait one minute before another email test.',429);return {next:Date.now()+60000};});if(resolveSession){const current=await resolveSession(session);if(!current||String(current.id)!==owner||current.email!==user.email)throw fault('The initiating account session ended.',401);}
+  dispatched=true;const result=await proxy('/services/smtp/send',{body:{to:user.email,subject:'Our Block email connection test',body:'This is the shared Studio email connection test you requested from your own verified Our Block account.',requestId}});if(result.success!==true||result.requestId!==requestId)throw fault('Email submission did not return a matching receipt.',502);await storage.updateJson(key,()=>({sealed:seal(owner,{requestId,to:user.email,state:'sent',createdAt:Date.now()})}));return {ok:true,requestId,deliveryVerified:false};
+ }catch(error){await storage.updateJson(key,()=>({sealed:seal(owner,{requestId,to:user.email,state:dispatched?'uncertain':'failed',createdAt:Date.now()})})).catch(()=>{});throw error;}
 }
 // User IDs supplied to callLLM cannot select another person's paid grant.
 async function withAIContext(req,res,next) {
- if(!config.sko.enabled||!req.user||req.user.imp)return next();
- try{const doc=await grant(principal(req.user));aiContext.run({id:principal(req.user),userId:req.user.id,revision:doc?.revision||'',mode:doc?.mode||'app'},next);}catch(e){next(e);}
+ if(!['GET','HEAD','OPTIONS'].includes(req.method)&&req.headers?.origin&&req.headers.origin!==config.appUrl)return next(fault('Open this action from Our Block.',403,'ORIGIN'));
+ if(!req.user||!req.studioSession||req.studioBound!==true||req.user.imp)return aiContext.run({kind:'guest',guestId:req.headers?.['x-studio-guest-id']},next);
+ try{const id=principal(req.user),doc=await grant(id);aiContext.run({kind:'personal',id,session:req.studioSession,revision:doc?.revision||'',mode:doc?.mode||'app'},next);}catch(e){next(e);}
 }
 
-return {principal,aiContext,hash,fault,callback,seal,unseal,proxy,begin,consume,saveReceipt,saveStudioBinding,validateStudioBinding,revokeStudioBinding,handoff,completeAI,saveGrant,grant,setMode,disconnect,access,settings,select,routing,personalCompletion,withAIContext};
+
+return {principal,aiContext,hash,fault,callback,seal,unseal,proxy,begin,consume,saveReceipt,saveStudioBinding,validateStudioBinding,revokeStudioBinding,handoff,completeAI,saveGrant,grant,setMode,disconnect,access,settings,select,routing,personalCompletion,withAIContext,assertActor,capacities,guestStatus,speech,inspectOperation,smtpStatus,smtpTest};
 }
 
 

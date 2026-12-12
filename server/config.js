@@ -1,3 +1,4 @@
+import {studioConfig} from './studioConfig.js';
 /**
  * config.js — the one place env is read and validated.
  *
@@ -141,7 +142,7 @@ config.requireLrs = function requireLrs() {
 /** True when the integration is configured enough to use (lets callers degrade gracefully). */
 config.has = {
   gcs: () => !!gcs.bucket,
-  llm: () => !!(llm.vendors[llm.vendor] && llm.vendors[llm.vendor].apiKey),
+  llm: () => studioConfig.sko.enabled||!!(llm.vendors[llm.vendor] && llm.vendors[llm.vendor].apiKey),
   lrs: () => !!(lrs.endpoint && lrs.username && lrs.password),
   maps: () => !!maps.tileUrl, // always on — tiles are proxied through our own server
 };

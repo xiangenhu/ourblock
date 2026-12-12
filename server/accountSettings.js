@@ -14,7 +14,7 @@ export function createAccountSettings({ getUser, modelStatus, isAdmin }) {
           models: id ? [{ id, displayName: model.vendor + ' · ' + model.model, available: true, locked: true, source: 'app' }] : [],
           current: id,
           disabledReason: 'The application administrator manages the app-provided model.',
-          message: 'Personal AI connections are not configured for Our Block yet. Existing app-provided AI remains unchanged.'
+          message: 'The administrator manages the native app model. Manage personal text and speech defaults in Profile & AI.'
         }
       });
     } catch (error) { next(error); }

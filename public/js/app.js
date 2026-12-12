@@ -322,6 +322,7 @@ function renderAuth() {
     card.querySelectorAll('[data-sw]').forEach((a) => {
       a.onclick = async () => {
         const to = a.dataset.sw;
+        if(state.config.studioEnabled&&to!=='login'){location.assign('/api/auth/studio/email?prompt=select_account');return;}
         if (to === 'resend') {
           try { await api.post('/api/auth/resend-code', { email: pendingEmail }); toast('New code sent', 'ok'); }
           catch (e) { setErr(card, e.message); }
@@ -925,7 +926,7 @@ function openAccount() {
           </div>
         </div>
         <div class="modal-divider"></div>
-        ${isGoogle ? `
+        ${state.config.studioEnabled ? `<a class="btn ghost" href="/api/auth/studio/email?prompt=select_account">${esc(t('Account and password settings'))}</a>` : isGoogle ? `
           <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.5">${esc(t("You're signed in with Google. Manage your password and security in your Google account."))}</p>`
         : `
           <h4 style="font-family:var(--display);font-size:13px;margin-bottom:10px">${esc(t('Change password'))}</h4>

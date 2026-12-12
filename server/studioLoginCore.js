@@ -25,7 +25,7 @@ async function startStudioLogin(req,res,next,{automatic=false,method='google'}={
     const tx=await service.begin('login',nonce,nonce,{returnPath,automatic});
     // expected_email belongs to the separate AI consent renewal flow. Ordinary
     // Studio authentication must reuse the authoritative central session.
-    const data=await service.proxy('/services/oauth/start',{body:{...tx,...(automatic?{prompt:'none'}:{}),...(method==='email'?{login_method:'email'}:{})}});
+    const data=await service.proxy('/services/oauth/start',{body:{...tx,...(automatic?{prompt:'none'}:req.query.prompt==='select_account'?{prompt:'select_account'}:{}),...(method==='email'?{login_method:'email'}:{})}});
     const url=new URL(data.url);if(url.origin!==config.sko.origin)throw Error('Unexpected sign-in destination');
     res.redirect(url.href);
   }catch(error){if(automatic)return res.redirect('/#/login?error=unavailable');next(error);}
@@ -62,6 +62,7 @@ async function finishStudioLogin(req,res,upsertUser){
     res.clearCookie(SSO_ATTEMPT_COOKIE,studioCookieOptions);
     res.clearCookie(SSO_SUPPRESS_COOKIE,studioCookieOptions);
     res.clearCookie(SSO_RETURN_COOKIE,{...studioCookieOptions,path:'/api/auth'});
+    const previous=req.cookies?.[STUDIO_COOKIE];if(previous&&/^[A-Za-z0-9_-]{43}$/.test(previous)&&previous!==session.token)await store.mutate('studio/v1/sessions/'+service.hash(previous)+'.json',null,old=>old?{...old,revoked:true}:null);
     res.cookie(STUDIO_COOKIE,session.token,{...studioCookieOptions,maxAge:Math.max(0,expires-Date.now())});
     res.redirect(studioReturnPath(tx.extra.returnPath)||'/#/near');
   }catch{res.redirect('/#/login?error=oauth');}

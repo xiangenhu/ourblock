@@ -11,6 +11,7 @@
  * is buffered in memory and never stored here (the real upload happens on post submit). Open
  * to guests so anonymous "The Good" posts can use it.
  */
+import {AsyncResource} from 'node:async_hooks';
 import express from 'express';
 import multer from 'multer';
 import { composePost } from '../ai.js';
@@ -34,7 +35,7 @@ router.get('/styles', (req, res) => {
 });
 
 router.post('/describe', (req, res) => {
-  upload.single('media')(req, res, async (err) => {
+  upload.single('media')(req,res,AsyncResource.bind(async(err)=>{
     if (err) return res.status(400).json({ error: err.message });
     const note = (req.body?.note || '').trim();
     if (!req.file && !note) return res.status(400).json({ error: 'Add a photo or a short note.' });
@@ -51,9 +52,9 @@ router.post('/describe', (req, res) => {
       if (!out) return res.status(503).json({ error: 'AI is unavailable right now.' });
       res.json(out);
     } catch (e) {
-      res.status(502).json({ error: `Compose failed: ${e.message}` });
+      res.status(e.expose?e.status||502:502).json({error:e.expose?e.message:'AI composition could not be completed.',...(e.code?{code:e.code}:{})});
     }
-  });
+  }));
 });
 
 export default router;

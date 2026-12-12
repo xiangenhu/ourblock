@@ -28,6 +28,7 @@ import { grantBadge, isFounder } from '../gamify.js';
 import config from '../config.js';
 
 const router = express.Router();
+router.use(['/register','/verify','/resend-code','/login','/forgot-password','/reset-password','/change-password'],(req,res,next)=>{if(studioConfig.sko.enabled&&req.method==='POST')return res.status(409).json({error:'Continue with Studio email.',url:'/api/auth/studio/email'});next();});
 
 /** Public user shape (never leaks passwordHash or gatewayToken). */
 function publicUser(u) {
@@ -387,7 +388,7 @@ router.get('/settings', requireAuth, createAccountSettings({
   isAdmin: isAdminEmail,
   modelStatus: () => {
     const vendor = config.llm.vendor, selected = config.llm.vendors[vendor];
-    return { configured: config.has.llm(), vendor, model: config.llm.modelOverride || selected?.model || '' };
+    return { configured: !!selected?.apiKey, vendor, model: config.llm.modelOverride || selected?.model || '' };
   }
 }));
 

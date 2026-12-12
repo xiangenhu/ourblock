@@ -15,7 +15,7 @@
  *                       redirect_uri      (default: derived from the request)
  */
 
-const GATEWAY = (process.env.OAUTH_GATEWAY_URL || 'https://oauth.xiangenhu.info').replace(/\/+$/, '');
+const GATEWAY = (process.env.OAUTH_GATEWAY_URL || 'https://oauth.skoonline.org').replace(/\/+$/, '');
 const ENABLED = !/^(0|false|no|off)$/i.test(process.env.OAUTH_ENABLED ?? 'on');
 
 async function call(method, path, { body, token, timeoutMs = 15000 } = {}) {

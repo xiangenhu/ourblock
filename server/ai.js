@@ -174,7 +174,8 @@ export async function composePost({ base64, mediaType, note, stream = 'care', us
     const description = capWords(String(json.description || ''), 50).slice(0, 400);
     if (!title && !description) return null;
     return { title, description };
-  } catch {
+  } catch (error) {
+    if(error.expose)throw error;
     return null;
   }
 }

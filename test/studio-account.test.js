@@ -38,7 +38,7 @@ test('missing app AI configuration is reported truthfully without selectable mod
   const res = response();
   await createAccountSettings({ getUser: async () => ({id:1,email:'a@b.org'}), isAdmin: () => false, modelStatus: () => ({configured:false}) })({userId:1},res,error=>{throw error;});
   assert.deepEqual(res.body.appModels.models, []); assert.equal(res.body.appModels.current, null);
-  assert.match(res.body.appModels.message, /Personal AI connections are not configured/);
+  assert.match(res.body.appModels.message, /personal text and speech defaults/);
 });
 test('common capability panel loads live backend metadata without reading credentials', async () => {
   let options, reads = [], destroyed = 0;
@@ -54,7 +54,7 @@ test('common capability panel loads live backend metadata without reading creden
     mountAccountLauncher(h,opts){assert.equal(h,host);options=opts;return {destroy(){destroyed++;}};}
   })});
   await flush();assert.deepEqual(reads,['/api/studio/config']);
-  assert.equal(options.capacityOnly,true);assert.equal(options.appModels,undefined);
+  assert.equal(options.capacityOnly,true);assert.equal(typeof options.appModels.load,'function');assert.equal(typeof options.genai.saveCapacities,'function');assert.equal(typeof options.smtp.load,'function');assert.deepEqual(options.genai.capabilities,['text','speech']);
   assert.equal(options.launcher,false);
   assert.match((await options.account.load()).message,/Owner.*owner@example.org.*Admin/);
   assert.deepEqual(await options.genai.load(),{configured:true,linked:false,providers:[]});
@@ -74,7 +74,7 @@ test('new session uses central secure setup handoff and real selection/disconnec
   const binding=bindAccountLauncher({isConnected:true},{api,win:{},load:async()=>({
     mountAccountLauncher(h,opts){options=opts;return {destroy(){}};},openGenAISetup:async args=>opened=args
   })});
-  await flush();await options.genai.connect();assert.equal(opened.handoff,handoff);
+  const container={synthetic:true},signal=new AbortController().signal,onReady=()=>{};await flush();await options.genai.connect({container,signal,onReady});assert.equal(opened.handoff,handoff);assert.equal(opened.container,container);assert.equal(opened.signal,signal);assert.equal(opened.onReady,onReady);
   assert.equal(opened.gatewayOrigin,'https://oauth.skoonline.org');
   await options.genai.select('chosen','text');await options.genai.disconnect();
   assert.deepEqual(calls.map(c=>c.path),['/api/studio/ai/link','/api/studio/ai/selection','/api/studio/ai/disconnect']);

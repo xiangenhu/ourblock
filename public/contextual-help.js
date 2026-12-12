@@ -500,7 +500,7 @@
     try {
       const r = await fetch(CFG.api.ask, {
         method: 'POST', credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', 'x-app-lang': lang },
+        headers: { ...await window.ourBlockGuestHeaders?.(), 'Content-Type': 'application/json', 'x-app-lang': lang },
         body: JSON.stringify({
           question,
           elementSnippet: state.lastElementSnippet,
@@ -566,7 +566,7 @@
     const fenceStripped = src.replace(/```([a-zA-Z0-9_-]*)?\n([\s\S]*?)```/g, (_, lang, body) => {
       const id = codeBlocks.length;
       codeBlocks.push('<pre class="cxh-code"><code>' + escapeHTML(body.replace(/\n+$/, '')) + '</code></pre>');
-      return ' CB' + id + ' ';
+      return '\0CB' + id + '\0';
     });
     let text = escapeHTML(fenceStripped);
     text = text.replace(/`([^`\n]+)`/g, (_, c) => '<code class="cxh-ic">' + c + '</code>');
@@ -624,7 +624,7 @@
       out.push('<p class="cxh-p">' + para.join('<br>') + '</p>');
     }
     let html = out.join('');
-    html = html.replace(/ CB(\d+) /g, (_, id) => codeBlocks[+id] || '');
+    html = html.replace(/\0CB(\d+)\0/g, (_, id) => codeBlocks[+id] || '');
     return html;
   }
 
@@ -938,7 +938,7 @@
     try {
       const r = await fetch(CFG.api.tts, {
         method: 'POST', credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', 'x-app-lang': currentLang() },
+        headers: { ...await window.ourBlockGuestHeaders?.(), 'Content-Type': 'application/json', 'x-app-lang': currentLang() },
         body: JSON.stringify({ text, lang: currentLang() }),
       });
       if (!r.ok) { stopSpeakAudio(); return; }
