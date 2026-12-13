@@ -11,9 +11,9 @@ function fixture() {
   const doc = { documentElement: { lang: 'en' }, createElement: () => {
     const node = new EventTarget(); node.textContent = ''; return node;
   } };
-  const sdk = { mountGoogleSignIn(h, options) {
+  const sdk = { mountLogin(h, options) {
     assert.equal(h, host); calls.push(options);
-    return { updateLanguage: l => updates.push(l), destroy() { destroyed++; } };
+    return { update: o => updates.push(o.language), destroy() { destroyed++; } };
   } };
   return { win, host, doc, sdk, calls, updates, navigations, destroyed: () => destroyed };
 }
@@ -24,15 +24,16 @@ test('central UI receives current app identity/locale; only native start route i
   assert.equal(f.calls[0].appName, 'Our Block');
   assert.equal(f.calls[0].language, 'en');
   assert.equal(f.calls[0].t('Google sign-in'), 'Our Block');
-  f.calls[0].signIn();
+  f.calls[0].onSignIn('google');
   assert.equal(f.navigations[0], '/api/auth/google/start?origin=https%3A%2F%2Fourblock.xiangenhu.info');
+  f.calls[0].onSignIn('email');assert.equal(f.navigations[1],'/api/auth/studio/email');const abort=new AbortController();abort.abort();f.calls[0].onSignIn('google',{signal:abort.signal});assert.equal(f.navigations.length,2);
   f.doc.documentElement.lang = 'vi';
   f.win.dispatchEvent(new Event('i18n:languagechange'));
   assert.deepEqual(f.updates, ['vi']);
   b.destroy(); b.destroy();
-  f.calls[0].signIn();
+  f.calls[0].onSignIn('google');
   f.win.dispatchEvent(new Event('i18n:languagechange'));
-  assert.equal(f.navigations.length, 1); assert.equal(f.destroyed(), 1);
+  assert.equal(f.navigations.length, 2); assert.equal(f.destroyed(), 1);
   assert.deepEqual(f.updates, ['vi']);
 });
 test('leaving the form while SDK loads cancels mounting; late language change is respected', async () => {
@@ -60,13 +61,14 @@ test('SPA disposes the binding on route and form changes; obsolete Google artwor
   const app = readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
   assert.match(app, /function routeFromHash\(\) \{\s*activeGoogleBinding\?\.destroy\(\)/);
   assert.match(app, /const mount = \(\) => \{\s*activeGoogleBinding\?\.destroy\(\)/);
-  assert.ok(app.includes('activeGoogleBinding = bindGoogleSignIn(googleHost, { t })'));
+  assert.ok(app.includes('activeGoogleBinding = bindGoogleSignIn(googleHost, { t, central:state.config.studioEnabled })'));
   assert.doesNotMatch(app, /GOOGLE_G|mountGoogleSignIn/);
+  assert.ok(app.includes("${state.config.studioEnabled ? '' : forms[mode]}"));
 });
 
 test('SDK without locale update API remounts with native translations', async () => {
   const f = fixture(); let locale = 'en';
-  const sdk = { mountGoogleSignIn(h, options) {
+  const sdk = { mountLogin(h, options) {
     f.calls.push(options); return { destroy() {} };
   } };
   const b = bindGoogleSignIn(f.host, { ...f, load: async () => sdk, t: text => locale + ':' + text });
@@ -79,3 +81,4 @@ test('SDK without locale update API remounts with native translations', async ()
   assert.equal(f.calls[1].t('Continue with Google'), 'vi:Continue with Google');
   b.destroy();
 });
+

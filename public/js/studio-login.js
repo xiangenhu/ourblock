@@ -1,21 +1,24 @@
 // Thin binding: the central SDK owns the complete Google sign-in interface.
 const loadStudio = () => import('https://oauth.skoonline.org/sdk/studio.js');
-export function bindGoogleSignIn(host, { doc = document, win = window, load = loadStudio, t = text => text } = {}) {
+export function bindGoogleSignIn(host, { doc = document, win = window, load = loadStudio, central=true, t = text => text } = {}) {
   let disposed = false, mounted, sdk, attempt = 0;
   const alive = () => !disposed && host.isConnected;
   const language = () => doc.documentElement.lang || 'en';
   function mount() {
-    mounted = sdk.mountGoogleSignIn(host, {
-      appName: 'Our Block', language: language(),
+    mounted = sdk.mountLogin(host, {emailStart:'/api/auth/studio/email',
+      appId:'ourblock',appName:'Our Block',inline:true,methods:central?['google','email']:['google'],language:language(),
       t: text => text === 'Google sign-in' ? 'Our Block' : t(text),
-      signIn() {
-        if (alive()) win.location.assign('/api/auth/google/start?origin=' + encodeURIComponent(win.location.origin));
+      onSignIn(method,{signal}={}) {
+        if(!alive()||signal?.aborted)return;
+        if(method==='email'&&central)return win.location.assign('/api/auth/studio/email');
+        if(method!=='google')throw Error('Unsupported sign-in method');
+        win.location.assign('/api/auth/google/start?origin=' + encodeURIComponent(win.location.origin));
       }
     });
   }
   const refresh = () => {
     if (!alive() || !mounted) return;
-    if (typeof mounted.updateLanguage === 'function') mounted.updateLanguage(language());
+    if (typeof mounted.update === 'function') mounted.update({language:language()});
     else { mounted.destroy(); mount(); }
   };
   async function start() {
@@ -24,7 +27,7 @@ export function bindGoogleSignIn(host, { doc = document, win = window, load = lo
       const loaded = await load();
       if (!alive() || current !== attempt) return;
       sdk = loaded;
-      if (typeof sdk.mountGoogleSignIn !== 'function') throw Error('Google sign-in unavailable');
+      if (typeof sdk.mountLogin !== 'function') throw Error('Google sign-in unavailable');
       mount();
     } catch {
       if (!alive() || current !== attempt) return;
@@ -46,3 +49,4 @@ export function bindGoogleSignIn(host, { doc = document, win = window, load = lo
     mounted?.destroy();
   } };
 }
+

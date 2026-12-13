@@ -69,7 +69,7 @@ try{
   await profile.click();await header.getByRole('button',{name:'Profile & AI',exact:true}).last().click();
   console.log('STEP '+'profile-panel'+' '+width);
   const panel=page.getByRole('dialog',{name:'Profile and AI settings',exact:true});await panel.waitFor();
-  await panel.locator('[data-capability="text"]').waitFor();assert.equal(await panel.locator('[data-capability="speech"]').count(),0);
+  for(const capability of ['text','speech'])await panel.locator('[data-capability="'+capability+'"]').waitFor();assert.deepEqual((await panel.locator('[data-capability]').evaluateAll(nodes=>nodes.map(n=>n.dataset.capability))).sort(),['speech','text']);
   await panel.getByRole('button',{name:'Close',exact:true}).click();assert(await profile.evaluate(n=>n.getRootNode().activeElement===n));
   await page.screenshot({path:'u04-native-evidence/'+width+'-signed-in.png',fullPage:true});
   // Native navigation and dynamic hash dictionaries are used directly.
@@ -85,12 +85,13 @@ try{
   failLogout=true;await profile.click();await header.getByRole('button',{name:'Sign out of this app',exact:true}).click();
   await page.getByText('Fixture logout unavailable',{exact:true}).waitFor();assert.equal(signedIn,true);assert(await profile.isVisible());
   failLogout=false;await profile.click();await header.getByRole('button',{name:'Sign out of this app',exact:true}).click();
-  await page.getByRole('link',{name:'Continue with email',exact:true}).waitFor();assert.equal(signedIn,false);
+  await page.getByRole('button',{name:'Continue with email',exact:true}).waitFor();assert.equal(signedIn,false);
   assert.equal(await header.locator('[data-studio-focus="Profile & AI"][aria-haspopup]').count(),0);await fit();
   await page.screenshot({path:'u04-native-evidence/'+width+'.png',fullPage:true});
   assert.deepEqual(errors,[]);assert.deepEqual(paid,[]);
   for(const route of ['/factsheet.html','/teasers/about.html']){await page.goto(origin+route);assert.equal(await page.locator('header[data-studio-header="u04"]').count(),0);}
-  console.log(JSON.stringify({width,status:'PASS',identity:'synthetic API only',language:'native hash dictionary',themes:['light','dark','system','glass'],inputContrast,systemChange:'PASS',draftPreserved:true,help:'click and Double Shift; input ignored; focus restored',capabilities:['text'],paidCalls:0}));await context.close();
+  console.log(JSON.stringify({width,status:'PASS',identity:'synthetic API only',language:'native hash dictionary',themes:['light','dark','system','glass'],inputContrast,systemChange:'PASS',draftPreserved:true,help:'click and Double Shift; input ignored; focus restored',capabilities:['text','speech'],paidCalls:0}));await context.close();
  }
  assert.deepEqual(logouts,['application','application','application','application']);
 }finally{await browser.close();await new Promise(r=>server.close(r));}
+
