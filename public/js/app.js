@@ -249,7 +249,7 @@ function renderAuth() {
     activeGoogleBinding?.destroy();
     activeGoogleBinding = null;
     app.innerHTML = '';
-    const showGoogle = state.config.googleEnabled && (mode === 'login' || mode === 'register');
+    const showGoogle = state.config.studioEnabled || state.config.googleEnabled && (mode === 'login' || mode === 'register');
 
     const forms = {
       login: state.config.studioEnabled ? `
@@ -308,8 +308,8 @@ function renderAuth() {
         <div class="brand cjk">优城美市<small>Our Block</small></div>
         <div class="auth-tag">${esc(titles[mode])}</div>
         <div class="err-slot"></div>
-        ${showGoogle ? `<div data-google-host aria-label="${esc(t('Continue with Google'))}"></div><div class="auth-divider"><span>${esc(t('or'))}</span></div>` : ''}
-        ${forms[mode]}
+        ${showGoogle ? `<div data-google-host aria-label="${esc(t('Continue with Google'))}"></div>` : ''}
+        ${state.config.studioEnabled ? '' : forms[mode]}
       </div></div>`);
 
     if (oauthErr && mode === 'login') setErr(card, t("Studio sign-in didn't complete. Please try again."));
@@ -317,7 +317,7 @@ function renderAuth() {
     card.querySelector('[data-back]')?.addEventListener('click', () => go(''));
 
     const googleHost = card.querySelector('[data-google-host]');
-    if (googleHost) activeGoogleBinding = bindGoogleSignIn(googleHost, { t });
+    if (googleHost) activeGoogleBinding = bindGoogleSignIn(googleHost, { t, central:state.config.studioEnabled });
 
     card.querySelectorAll('[data-sw]').forEach((a) => {
       a.onclick = async () => {
