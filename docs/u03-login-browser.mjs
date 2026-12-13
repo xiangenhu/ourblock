@@ -4,11 +4,12 @@ import express from 'express';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 const {chromium}=process.env.STUDIO_BROWSER_DRIVER?await import(pathToFileURL(process.env.STUDIO_BROWSER_DRIVER).href):await import('playwright-core');
 const browser=await chromium.launch({executablePath:process.env.STUDIO_CHROME||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox']});
-const app=express();let signedIn=false,logouts=0;
+const app=express();let signedIn=false,logouts=0;const starts=[];
 const user={id:100,email:'browser@example.test',name:'Browser Fixture',role:'resident',points:0,badges:[],isAdmin:false};
 app.use(express.json());
 app.get('/api/auth/config',(_req,res)=>res.json({studioEnabled:true,googleEnabled:true,gatewayEnabled:false,mapProvider:'none'}));
 app.get('/api/auth/me',(_req,res)=>res.json({user:signedIn?user:null,studioBound:signedIn}));
+app.get(['/api/auth/studio/email','/api/auth/google/start'],(req,res)=>{starts.push(req.path);res.type('html').send('<h1>Verified synthetic sign-in handoff</h1>');});
 app.post('/api/auth/logout',(_req,res)=>{signedIn=false;logouts++;res.json({ok:true});});
 app.use('/api',(_req,res)=>res.json({enabled:false,dict:{},posts:[],items:[],ok:true}));
 app.use(express.static(fileURLToPath(new URL('../public/',import.meta.url))));
@@ -25,18 +26,15 @@ try{
   const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));
   signedIn=false;
   await page.goto(origin+'/?lang=en#/login?error=oauth');
-  const email=page.getByRole('link',{name:'Continue with email',exact:true});
-  await email.waitFor();assert.equal(await email.getAttribute('href'),'/api/auth/studio/email');
+  const email=page.getByRole('button',{name:'Continue with email',exact:true});
+  await email.waitFor();await page.getByRole('button',{name:'Continue with Google',exact:true}).waitFor();
   await page.getByText("Studio sign-in didn't complete. Please try again.",{exact:true}).waitFor();
-  assert.equal(await page.locator('input[name="password"]').count(),0,'modern login must use the gateway form');
-  await page.getByRole('button',{name:'Continue with Google',exact:true}).waitFor();
-  await page.getByText('Forgot password?',{exact:true}).click();
-  await page.locator('form[data-act="forgot"]').waitFor();
-  await page.getByText('Back to sign in',{exact:true}).click();await email.waitFor();
-  await page.getByText('Create an account',{exact:true}).click();
-  await page.locator('form[data-act="register"]').waitFor();
-  await page.locator('.auth-switch').getByText('Sign in',{exact:true}).click();await email.waitFor();
-  assert.deepEqual(errors,[],'login/recovery/register transitions must render without form errors');
+  assert.equal(await page.locator('.auth-form,input[name="password"],.auth-switch').count(),0,'Studio owns email registration and recovery');
+  await email.click();await page.getByRole('heading',{name:'Verified synthetic sign-in handoff'}).waitFor();assert.equal(new URL(page.url()).pathname,'/api/auth/studio/email');
+  await page.goto(origin+'/?lang=en#/login');await email.waitFor();
+  await page.getByRole('button',{name:'Continue with Google',exact:true}).click();await page.getByRole('heading',{name:'Verified synthetic sign-in handoff'}).waitFor();
+  const google=new URL(page.url());assert.equal(google.pathname,'/api/auth/google/start');assert.equal(google.searchParams.get('origin'),origin);
+  assert.deepEqual(errors,[],'both canonical controls must reach only their synthetic backend entry');
 
   signedIn=true;
   await page.goto(origin+'/?lang=en#/capture');
@@ -47,7 +45,9 @@ try{
   await email.waitFor();assert.equal(new URL(page.url()).hash,'#/login');
   assert.equal(signedIn,false);assert.equal(logouts,['desktop','tablet','mobile'].indexOf(size)+1);
   assert.deepEqual(errors,[],'confirmed logout must render the common sign-in choices');
-  console.log('PASS: '+size+' email/Google, error hash, recovery/register transitions and confirmed local logout UI');
+  console.log('PASS: '+size+' central email/Google handoff, error hash, no duplicate credential forms and confirmed local logout UI');
   await context.close();
  }
+ assert.deepEqual(starts,['/api/auth/studio/email','/api/auth/google/start','/api/auth/studio/email','/api/auth/google/start','/api/auth/studio/email','/api/auth/google/start']);
 }finally{await browser.close();await new Promise(r=>server.close(r));}
+
