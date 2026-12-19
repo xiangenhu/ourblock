@@ -30,3 +30,19 @@ test('Studio Activity pins the app, authenticates on the server and retries the 
   await assert.rejects(writer.activity(event,{env,transport:async()=>({status:200})}),/200/);
   assert.equal(requests.length,2);
 });
+
+test('civic events identify the signed-in user only, never a post author', async t => {
+  const {loggedIn, viewedPost} = await import('../server/xapi/events.js');
+  const {default:client} = await import('../server/xapi/client.js');
+  const statements = [];
+  t.mock.method(writer, 'enabled', () => true);
+  t.mock.method(client, 'sendStatement', async statement => statements.push(statement));
+  const user = {id:'user1', email:'alex@example.test', name:'Alex Kim'};
+  await loggedIn(user);
+  await viewedPost(user, {id:'p1',name:'Other',email:'other@example.test'});
+  await loggedIn({id:'guest'});
+  for (const {actor} of statements.slice(0,2)) {
+    assert.deepEqual(actor, {objectType:'Agent', name:user.name, mbox:'mailto:' + user.email});
+  }
+  assert.equal(statements[2].actor.account.name,'guest');
+});

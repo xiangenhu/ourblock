@@ -19,7 +19,12 @@ import studio from '../studio-lrs.cjs';
 const APP = () => config.lrs.appUrl;
 
 function actor(user) {
-  // Pseudonymous account identity (team-privacy: avoid raw email as the primary identifier).
+  // All callers resolve the session's user from the server-side user store.
+  const email = typeof user?.email === 'string' ? user.email.trim() : '';
+  if (user?.id && /^[^@\s?#]+@[^@\s?#]+$/.test(email)) {
+    const name = typeof user.name === 'string' ? user.name.trim() : '';
+    return { objectType: 'Agent', name: name || email, mbox: 'mailto:' + email };
+  }
   return {
     objectType: 'Agent',
     account: { homePage: APP(), name: String(user?.id ?? 'anonymous') },
