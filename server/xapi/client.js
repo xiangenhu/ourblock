@@ -10,6 +10,7 @@
  * Writes are best-effort from the app's perspective: callers use emit() (below) which
  * never throws, so analytics can never break a civic action.
  */
+import studio from '../studio-lrs.cjs';
 import config from '../config.js';
 
 const VERBS = {
@@ -48,10 +49,8 @@ function headers() {
 }
 
 export async function sendStatement(stmt) {
-  const c = config.requireLrs();
-  const r = await fetch(`${c.endpoint}/statements`, { method: 'POST', headers: headers(), body: JSON.stringify(stmt) });
-  if (!r.ok) throw new Error(`[xapi] POST statements failed (HTTP ${r.status}).`);
-  return r.json().catch(() => ({}));
+  if (!studio.enabled()) throw new Error('Studio Activity disabled or unconfigured');
+  return [await studio.activity(stmt)];
 }
 
 /** TARGETED only: requires at least one of agent / verb / activity. */

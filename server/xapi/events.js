@@ -14,6 +14,7 @@
  */
 import config from '../config.js';
 import xapi from './client.js';
+import studio from '../studio-lrs.cjs';
 
 const APP = () => config.lrs.appUrl;
 
@@ -34,7 +35,7 @@ function activity(id, name, type = 'http://activitystrea.ms/schema/1.0/note') {
 }
 
 async function send(stmt) {
-  if (!config.has.lrs()) return; // LRS not configured → no-op
+  if (!studio.enabled()) return; // LRS not configured → no-op
   try {
     await xapi.sendStatement(stmt);
   } catch {
