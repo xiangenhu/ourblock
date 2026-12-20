@@ -35,6 +35,13 @@ studioRouter.use(requireAuth,(req,res,next)=>{
   next();
 });
 const modern=(req,res,next)=>req.studioSession&&req.studioBound===true&&req.user?next():res.status(401).json({error:'Sign in again with your Studio account before managing personal AI.'});
+studioRouter.post('/studio/activity',modern,wrap(async(req,res)=>{
+    if(process.env.USE_SYSTEM_LRS==='false')return res.status(403).json({reported:false,paused:true});
+  const {name,email}=req.user;
+  res.json(await service.proxy('/services/activity/ourblock/browser',{body:{
+    profile:{name,email},event:req.body?.event,hint:req.body?.hint
+  }}));
+}));
 studioRouter.get('/studio/config',(req,res)=>res.json({enabled:config.sko.enabled,origin:config.sko.origin,appAIRequirements:appRequirements().manifest}));
 studioRouter.get('/studio/ai/settings',wrap(async(req,res)=>{
   if(!req.studioSession||!req.studioBound)return res.json({configured:config.sko.enabled,requiresLogin:config.sko.enabled,linked:false,providers:[],defaults:{},selectedProviderId:null});
