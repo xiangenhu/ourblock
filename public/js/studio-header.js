@@ -15,7 +15,7 @@ export async function bindHeader({doc=document,win=window,read,load=()=>import(c
       theme:{value:p.theme,options:p.themes,change:p.changeTheme},
       help:win.contextualHelp?{open:context=>win.contextualHelp.open({studioContext:context})}:unavailable('Contextual Help is loading or unavailable.'),
       feedback:unavailable('Authorized manual BugFix reporting is not connected. U09 dependency.'),
-      auth:user?{authenticated:true,identity:{name:user.name||p.t('Neighbour')},role:user.isAdmin?'admin':user.role||'resident',effectiveRole:user.role||'resident'}:{authenticated:false},
+      auth:user?{authenticated:true,identity:{name:user.name||p.t('Neighbour'),email:user.email},role:user.isAdmin?'admin':user.role||'resident',effectiveRole:user.role||'resident'}:{authenticated:false},
       login:{open:p.signIn},
       profile:user&&p.profile?{open:()=>p.profile.open()}:unavailable('The existing central Profile & AI service is loading or unavailable.'),
       accountSettings:user?{open:p.account}:unavailable('Sign in to manage your application account.'),
