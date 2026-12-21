@@ -50,5 +50,24 @@ export function createStudioIdentity({ users, store, issuer, provision }) {
     });
     return linked;
   }
-  return { findOrCreateStudioAccount };
+  // This path only reads the existing owner. A regular email binding wins.
+  async function linkedGoogleOwner(incoming, verified) {
+    if (issuer!=='https://oauth.skoonline.org' || incoming?.provider!=='email' || incoming.emailVerified!==true ||
+        incoming.issuer && incoming.issuer!==issuer || typeof incoming.email!=='string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(incoming.email) ||
+        typeof incoming.sub!=='string' || !/^[\w-]{43}$/.test(incoming.sub) || typeof incoming.linked_google_sub!=='string' ||
+        !/^[a-f0-9]{64}$/.test(incoming.linked_google_sub) || verified.provider!=='email' ||
+        verified.linked_google_sub!==incoming.linked_google_sub) return null;
+    if (await store.get(identityPath({issuer,subject:incoming.sub}))) return null;
+    const google={issuer,subject:incoming.linked_google_sub}, index=await store.get(identityPath(google));
+    if (!index) return null;
+    const email=incoming.email.toLowerCase(), user=await users.getById(index.userId);
+    const indexed=await users.findByEmail(email), accounts=await users.all({strict:true});
+    const candidates=accounts.filter(a=>a.email?.trim().toLowerCase()===email || same(a.studioIdentity,google));
+    if (disabled(user) || user.email?.toLowerCase()!==email || String(user.id)!==String(index.userId) ||
+        indexed?.id!==user.id || candidates.length!==1 || candidates[0].id!==user.id ||
+        !same(user.studioIdentity,google) || user.studioIdentity.provider!=='google' ||
+        (user.googleIdentity && !same(user.googleIdentity,google))) throw reject('Account identity conflict.');
+    return user;
+  }
+  return { findOrCreateStudioAccount, linkedGoogleOwner };
 }

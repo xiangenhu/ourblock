@@ -14,14 +14,19 @@ app.post('/api/auth/logout',(_req,res)=>{signedIn=false;logouts++;res.json({ok:t
 app.use('/api',(_req,res)=>res.json({enabled:false,dict:{},posts:[],items:[],ok:true}));
 app.use(express.static(fileURLToPath(new URL('../public/',import.meta.url))));
 const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
-const origin='http://127.0.0.1:'+server.address().port;
+// Studio opens email in an HTTPS-only dialog. Intercept this reserved origin
+// and serve the actual app and synthetic API from the loopback fixture.
+const origin='https://ourblock.example.test';
+const fixture='http://127.0.0.1:'+server.address().port;
 try{
  for(const [size,viewport]of [['desktop',{width:1280,height:800}],['tablet',{width:768,height:1024}],['mobile',{width:390,height:844}]]){
   const context=await browser.newContext({viewport,locale:'en-US'}),errors=[];
-  await context.route('**/*',route=>{
+  await context.route('**/*',async route=>{
    const url=new URL(route.request().url());
    if(url.origin==='https://oauth.skoonline.org'&&url.pathname.startsWith('/sdk/'))return route.fallback();
-   return url.origin===origin?route.continue():route.abort();
+   if(url.origin!==origin)return route.abort();
+   const response=await route.fetch({url:fixture+url.pathname+url.search,maxRedirects:0});
+   return route.fulfill({response});
   });
   const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));
   signedIn=false;
@@ -30,7 +35,14 @@ try{
   await email.waitFor();await page.getByRole('button',{name:'Continue with Google',exact:true}).waitFor();
   await page.getByText("Studio sign-in didn't complete. Please try again.",{exact:true}).waitFor();
   assert.equal(await page.locator('.auth-form,input[name="password"],.auth-switch').count(),0,'Studio owns email registration and recovery');
-  await email.click();await page.getByRole('heading',{name:'Verified synthetic sign-in handoff'}).waitFor();assert.equal(new URL(page.url()).pathname,'/api/auth/studio/email');
+  const loginUrl=page.url();
+  await email.click();
+  const frame=page.locator('iframe[title="Sign in with email"]');
+  await frame.contentFrame().getByRole('heading',{name:'Verified synthetic sign-in handoff'}).waitFor();
+  assert.equal(await frame.getAttribute('src'),origin+'/api/auth/studio/email');
+  assert.equal(page.url(),loginUrl,'email must leave the app in the top-level tab');
+  await page.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();
+  await frame.waitFor({state:'detached'});
   await page.goto(origin+'/?lang=en#/login');await email.waitFor();
   await page.getByRole('button',{name:'Continue with Google',exact:true}).click();await page.getByRole('heading',{name:'Verified synthetic sign-in handoff'}).waitFor();
   const google=new URL(page.url());assert.equal(google.pathname,'/api/auth/google/start');assert.equal(google.searchParams.get('origin'),origin);

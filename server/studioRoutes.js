@@ -31,6 +31,7 @@ studioRouter.get('/guest/config',(_req,res)=>res.json({clientId:config.sko.clien
 studioRouter.get('/guest/status',wrap(async(req,res)=>res.json(await service.guestStatus(req.query.guestId,req.query.capability||'text'))));
 studioRouter.use(requireAuth,(req,res,next)=>{
   res.set({'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'});
+  if(req.studioLinkedEmail && /^\/studio\/ai(?:\/|$)/.test(req.path))return res.status(403).json({error:'Sign in with the original method to use personal AI.'});
   if(!['GET','HEAD'].includes(req.method)&&req.headers.origin!==config.appUrl)return res.status(403).json({error:'Open account settings from Our Block.'});
   next();
 });

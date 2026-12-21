@@ -22,7 +22,7 @@ async function startStudioLogin(req,res,next,{automatic=false,method='google'}={
     }
     const nonce=randomBytes(32).toString('hex');
     res.cookie(nonceCookie,nonce,{...studioCookieOptions,maxAge:600000});
-    const tx=await service.begin('login',nonce,nonce,{returnPath,automatic});
+    const tx=await service.begin('login',nonce,nonce,{returnPath,automatic,method});
     // expected_email belongs to the separate AI consent renewal flow. Ordinary
     // Studio authentication must reuse the authoritative central session.
     const data=await service.proxy('/services/oauth/start',{body:{...tx,...(automatic?{prompt:'none'}:req.query.prompt==='select_account'?{prompt:'select_account'}:{}),...(method==='email'?{login_method:'email'}:{})}});
@@ -52,10 +52,11 @@ async function finishStudioLogin(req,res,upsertUser){
     const verified=await service.proxy('/services/oauth/introspect',{body:{studio_session:result.studio_session}});
     if(verified.active!==true||verified.iss!==config.sko.origin||verified.aud!==config.sko.clientId||verified.sub!==u?.sub||!Number.isFinite(verified.exp)||verified.exp*1000<=Date.now())throw Error('Central Studio identity is invalid');
     const identity=createStudioIdentity({users,store,issuer:config.sko.origin,provision:upsertUser});
-    const user=await identity.findOrCreateStudioAccount(u);
+    const existing=tx.extra.method==='email' && !tx.extra.automatic ? await identity.linkedGoogleOwner(u,verified) : null;
+    const user=existing || await identity.findOrCreateStudioAccount(u);
     const session=await issueStudioSession(user,{studioBound:true,expiresAt:Date.now()+seconds*1000});
-    const expires=await service.saveStudioBinding(session.digest,user,result);
-    await service.saveReceipt(session.digest,String(user.id),result.sso_receipt,result.sso_expires_in);
+    const expires=await service.saveStudioBinding(session.digest,user,result,!!existing);
+    if(!existing)await service.saveReceipt(session.digest,String(user.id),result.sso_receipt,result.sso_expires_in);
     // Remove the pre-migration JWT cookie. Modern browser sessions carry only an
     // opaque HttpOnly application cookie; the central handle stays encrypted.
     res.clearCookie('ob_token');

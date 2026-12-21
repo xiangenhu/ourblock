@@ -28,6 +28,7 @@ async function attachStudioSession(req,res,next) {
     const digest = hash(token), resolved = await resolveStudioSession(digest,{details:true});
     if (!resolved) return anonymous();
     const {user,bound}=resolved;
+    if (resolved.linkedEmail) req.studioLinkedEmail=true;
     req.userId = user.id; req.user = user; req.studioSession = digest; req.studioBound=bound;
     next();
   } catch(error) { next(error); }
@@ -40,7 +41,15 @@ async function resolveStudioSession(digest,{details=false}={}) {
   if (!user || String(user.id) !== String(session.userId) || user.disabled || user.deleted || user.accessRevoked || ['disabled','banned','deleted'].includes(user.status)) return null;
   if (session.studioBound) {
     if (!validateBinding) return null;
-    if (!await validateBinding(digest,user)) {
+    const verified=await validateBinding(digest,user);
+    if (verified?.googleSub) {
+      const index=subject=>'studio/v1/identities/'+hash(user.studioIdentity.issuer+'\0'+subject)+'.json';
+      const google=await store.get(index(verified.googleSub));
+      if (!google || String(google.userId)!==String(user.id) || await store.get(index(verified.subject)) ||
+          (await users.findByEmail(user.email.toLowerCase()))?.id!==user.id) return null;
+      return details?{user,bound:true,linkedEmail:true}:user;
+    }
+    if (!verified) {
       await store.mutate(path(digest),null,old=>old?{...old,revoked:true}:null);
       return null;
     }

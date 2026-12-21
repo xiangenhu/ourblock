@@ -19,7 +19,7 @@ function memory(){
 }
 const config={appUrl:'https://ourblock.xiangenhu.info',sko:{enabled:true,origin:'https://oauth.skoonline.org',clientId:'ourblock',clientSecret:'synthetic-client',encryptionKey:'23'.repeat(32)}};
 const identity={provider:'email',sub:'s'.repeat(43),email:'neighbor@example.test',emailVerified:true,name:'Neighbour'};
-function fixture(){
+function fixture(tokenUser=identity){
  const store=memory(),calls=[];let serial=10,strictFailure=false,active=true,unavailable=false,aud='ourblock',claims={};
  const users={
   async getById(id){return store.get('db/users/'+id+'.json');},
@@ -38,7 +38,7 @@ function fixture(){
   if(url.endsWith('/introspect'))data=active?{active:true,iss:config.sko.origin,aud,sub:identity.sub,exp:Math.floor(Date.now()/1000)+3600,...claims}:{active:false};
   if(url.endsWith('/revoke')&&body.scope==='studio')active=false;
   if(url.endsWith('/start'))data={url:config.sko.origin+'/genai/authorize?client_ticket=synthetic'};
-  if(url.endsWith('/token'))data={user:identity,studio_session:'h'.repeat(43),studio_expires_in:3600,sso_receipt:'synthetic-receipt',sso_expires_in:300};
+  if(url.endsWith('/token'))data={user:tokenUser,studio_session:'h'.repeat(43),studio_expires_in:3600,sso_receipt:'synthetic-receipt',sso_expires_in:300};
   return {ok:true,json:async()=>data};
  }});
  const sessions=createStudioSessions({store,users,validateBinding:service.validateStudioBinding,revokeBinding:service.revokeStudioBinding});
@@ -149,11 +149,12 @@ test('return intent accepts hash navigation but rejects open redirects, auth loo
  for(const path of ['https://evil.example','//evil.example','/%2f%2fevil.example','/%255cevil.example','/bad%encoding','/api/auth/google/start','/#/login','/a%00b','/?token=private','/#/place?access_token=private'])assert.equal(studioReturnPath(path),null,path);
 });
 
-async function httpFixture(t){
- const f=fixture(),app=express();
+async function httpFixture(t,tokenUser){
+ const f=fixture(tokenUser),app=express();
  app.use((req,_res,next)=>{req.cookies=Object.fromEntries((req.headers.cookie||'').split(';').map(v=>v.trim().split('=')));next();});
  const handlers=createStudioLogin({config,users:f.users,store:f.store,service:f.service,sessions:f.sessions});
  app.get('/start',(req,res,next)=>handlers.startStudioLogin(req,res,next));
+ app.get('/email',(req,res,next)=>handlers.startStudioLogin(req,res,next,{method:'email'}));
  app.get('/automatic',(req,res,next)=>handlers.startStudioLogin(req,res,next,{automatic:true}));
  app.get('/callback',(req,res)=>handlers.finishStudioLogin(req,res,f.provision));
  app.use((error,_req,res,_next)=>res.status(error.status||500).json({error:error.message}));
@@ -200,4 +201,30 @@ test('real HTTP negative state/audience/cancellation and logout guards do not pr
  assert.equal(pending.headers.location,'/#/login');assert.equal(f.calls.filter(c=>c.url.endsWith('/start')).length,3,'pending attempt remains guarded');
  const framed=await f.request('/automatic',{headers:{'Sec-Fetch-Dest':'iframe','Sec-Fetch-Mode':'navigate'}});assert.equal(framed.status,400);
  const unsafe=await f.request('/start?returnTo='+encodeURIComponent('//evil.example'));assert.equal(unsafe.status,400);
+});
+test('a live dual proof opens the same Our Block owner, without relinking or adopting AI',async t=>{
+ const google='a'.repeat(64), f=await httpFixture(t,{...identity,linked_google_sub:google});
+ await existing(f);
+ const profile=await f.identityAdapter.findOrCreateStudioAccount({...identity,provider:'google',sub:google});
+ f.setClaims({linked_google_sub:google,provider:'email'});
+ const start=await f.request('/email');
+ const tx=f.calls.find(c=>c.url.endsWith('/start')).body;
+ const cb=await f.request('/callback?state='+tx.state+'&code=once',{headers:{Cookie:f.cookies(start)}});
+ const token=f.cookies(cb).match(/ob_session=([\w-]{43})/)[1], digest=f.service.hash(token);
+ const live=await f.sessions.resolveStudioSession(digest,{details:true});
+ assert.deepEqual(live.user,profile);assert.equal(live.linkedEmail,true);
+ assert.equal([...f.store.data.keys()].filter(p=>p.includes('/identities/')).length,1);
+ assert(![...f.store.data.keys()].some(p=>p.includes('/receipts/')));
+ await f.service.withAIContext({method:'GET',studioLinkedEmail:true,studioBound:true,studioSession:digest,user:live.user},{},
+   ()=>assert.equal(f.service.aiContext.getStore(),null));
+ f.setClaims({});assert.equal(await f.sessions.resolveStudioSession(digest),null);
+});
+test('an email claim without a matching live check cannot open Google work',async t=>{
+ const google='a'.repeat(64), f=await httpFixture(t,{...identity,linked_google_sub:google});
+ await existing(f);
+ const profile=await f.identityAdapter.findOrCreateStudioAccount({...identity,provider:'google',sub:google});
+ f.setClaims({linked_google_sub:'c'.repeat(64),provider:'email'});
+ const start=await f.request('/email'), tx=f.calls.find(c=>c.url.endsWith('/start')).body;
+ const cb=await f.request('/callback?state='+tx.state+'&code=once',{headers:{Cookie:f.cookies(start)}});
+ assert.equal(cb.headers.location,'/#/login?error=oauth');assert.deepEqual(await f.users.getById(4),profile);
 });

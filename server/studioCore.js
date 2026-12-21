@@ -53,12 +53,13 @@ async function inspectStudioBinding(binding) {
  try { result=await proxy('/services/oauth/introspect',{body:{studio_session:binding.handle}}); }
  catch { throw fault('Studio authentication is temporarily unavailable. Retry shortly.',503,'STUDIO_UNAVAILABLE'); }
  return result.active===true && result.iss===config.sko.origin && result.aud===config.sko.clientId &&
+  (!binding.googleSub || result.provider==='email' && result.linked_google_sub===binding.googleSub) &&
   result.sub===binding.subject && Number.isFinite(result.exp) && result.exp*1000>Date.now();
 }
-async function saveStudioBinding(session,user,result) {
- const seconds=Number(result.studio_expires_in),subject=user.studioIdentity?.subject;
+async function saveStudioBinding(session,user,result,secondary=false) {
+ const seconds=Number(result.studio_expires_in),subject=secondary?result.user.sub:user.studioIdentity?.subject;
  if(!/^[A-Za-z0-9_-]{43}$/.test(result.studio_session||'') || !Number.isFinite(seconds) || seconds<=0 || seconds>43200 || !subject)throw fault('A central Studio session is required.',401,'STUDIO_REQUIRED');
- const binding={handle:result.studio_session,subject,owner:String(user.id),email:user.email?.toLowerCase(),expires:Date.now()+seconds*1000};
+ const binding={handle:result.studio_session,subject,...(secondary?{googleSub:user.studioIdentity.subject}:{}),owner:String(user.id),email:user.email?.toLowerCase(),expires:Date.now()+seconds*1000};
  if(!await inspectStudioBinding(binding))throw fault('The Studio session is no longer active.',401,'STUDIO_REQUIRED');
  await storage.createJson(parts('studio-bindings',session),{owner:String(user.id),sealed:seal('studio-binding:'+session,binding)});
  return binding.expires;
@@ -68,7 +69,12 @@ async function validateStudioBinding(session,user) {
  if(!record || record.owner!==String(user.id))return false;
  let binding;
  try{binding=unseal('studio-binding:'+session,record.sealed);}catch{return false;}
- if(binding.owner!==String(user.id) || binding.email!==user.email?.toLowerCase() || user.studioIdentity?.issuer!==config.sko.origin || user.studioIdentity?.subject!==binding.subject)return false;
+ if(binding.owner!==String(user.id) || binding.email!==user.email?.toLowerCase() || user.studioIdentity?.issuer!==config.sko.origin || user.studioIdentity?.subject!==(binding.googleSub||binding.subject))return false;
+ if (binding.googleSub) {
+   if(user.studioIdentity.provider!=='google' || (user.googleIdentity &&
+      (user.googleIdentity.issuer!==config.sko.origin || user.googleIdentity.subject!==binding.googleSub)))return false;
+   return await inspectStudioBinding(binding) ? {googleSub:binding.googleSub,subject:binding.subject} : false;
+ }
  return inspectStudioBinding(binding);
 }
 async function revokeStudioBinding(session,owner,scope) {
@@ -212,6 +218,7 @@ async function smtpTest(user,session,requestId){if(!/^[A-Za-z0-9_-]{16,100}$/.te
 // User IDs supplied to callLLM cannot select another person's paid grant.
 async function withAIContext(req,res,next) {
  if(!['GET','HEAD','OPTIONS'].includes(req.method)&&req.headers?.origin&&req.headers.origin!==config.appUrl)return next(fault('Open this action from Our Block.',403,'ORIGIN'));
+ if(req.studioLinkedEmail)return aiContext.run(null,next);
  if(!req.user||!req.studioSession||req.studioBound!==true||req.user.imp)return aiContext.run({kind:'guest',guestId:req.headers?.['x-studio-guest-id']},next);
  try{const id=principal(req.user),doc=await grant(id);aiContext.run({kind:'personal',id,session:req.studioSession,revision:doc?.revision||'',mode:doc?.mode||'app'},next);}catch(e){next(e);}
 }
