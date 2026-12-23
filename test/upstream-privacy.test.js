@@ -60,14 +60,15 @@ test('speech HTTP responses omit provider error bodies and transport secrets', a
 
 test('LRS errors retain status without response content, and actors omit personal names/emails', async () => {
   const originalFetch = globalThis.fetch, originalLrs = { ...config.lrs }, originalSend = xapi.sendStatement;
+  const keys=['USE_SYSTEM_LRS','SKO_CLIENT_ID','SKO_CLIENT_SECRET'];const oldEnv=Object.fromEntries(keys.map(key=>[key,process.env[key]]));Object.assign(process.env,{USE_SYSTEM_LRS:'true',SKO_CLIENT_ID:'ourblock',SKO_CLIENT_SECRET:'synthetic-studio-secret'});
   Object.assign(config.lrs, { endpoint: 'https://lrs.example/xapi', username: 'synthetic-user', password: 'synthetic-password' });
   try {
-    globalThis.fetch = async () => ({ ok: false, status: 403, text() { throw Error('private LRS response must not be consumed'); } });
-    await assert.rejects(xapi.sendStatement({}), /HTTP 403/);
+    let calls=0;globalThis.fetch = async (url,options) => { calls++;assert.match(String(url),/^https:\/\/oauth\.skoonline\.org\/genai\/services\/activity\/ourblock\/statements\?statementId=/);assert.equal(options.method,'PUT');return { ok:false,status:403,text(){throw Error('private LRS response must not be consumed');} }; };
+    await assert.rejects(xapi.sendStatement({}), /LRS request failed \(403\)/);assert.equal(calls,1);
     let statement;
     xapi.sendStatement = async value => { statement = value; return ['fixture-receipt']; };
     await events.viewedPost({ id: 42, name: 'Private Name Fixture', email: 'private@example.test' }, { id: 17, title: 'Public observation' });
     assert.equal(statement.actor.account.name, '42');
     assert.doesNotMatch(JSON.stringify(statement), /Private Name Fixture|private@example.test|synthetic-password/);
-  } finally { Object.assign(config.lrs, originalLrs); globalThis.fetch = originalFetch; xapi.sendStatement = originalSend; }
+  } finally { Object.assign(config.lrs, originalLrs); globalThis.fetch = originalFetch; xapi.sendStatement = originalSend; for(const key of keys){if(oldEnv[key]===undefined)delete process.env[key];else process.env[key]=oldEnv[key];} }
 });
