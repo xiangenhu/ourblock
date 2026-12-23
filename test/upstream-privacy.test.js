@@ -58,7 +58,7 @@ test('speech HTTP responses omit provider error bodies and transport secrets', a
   }
 });
 
-test('LRS errors retain status without response content, and actors omit personal names/emails', async () => {
+test('Activity LRS errors retain status without upstream content; activity actors stay scoped to the session', async () => {
   const originalFetch = globalThis.fetch, originalLrs = { ...config.lrs }, originalSend = xapi.sendStatement;
   const keys=['USE_SYSTEM_LRS','SKO_CLIENT_ID','SKO_CLIENT_SECRET'];const oldEnv=Object.fromEntries(keys.map(key=>[key,process.env[key]]));Object.assign(process.env,{USE_SYSTEM_LRS:'true',SKO_CLIENT_ID:'ourblock',SKO_CLIENT_SECRET:'synthetic-studio-secret'});
   Object.assign(config.lrs, { endpoint: 'https://lrs.example/xapi', username: 'synthetic-user', password: 'synthetic-password' });
@@ -68,7 +68,13 @@ test('LRS errors retain status without response content, and actors omit persona
     let statement;
     xapi.sendStatement = async value => { statement = value; return ['fixture-receipt']; };
     await events.viewedPost({ id: 42, name: 'Private Name Fixture', email: 'private@example.test' }, { id: 17, title: 'Public observation' });
-    assert.equal(statement.actor.account.name, '42');
-    assert.doesNotMatch(JSON.stringify(statement), /Private Name Fixture|private@example.test|synthetic-password/);
+    // Signed-in activity uses the server-resolved identity (studio-lrs.test.cjs).
+    // This is the activity stream, not automatic BUG diagnostics.
+    assert.deepEqual(statement.actor, {objectType:'Agent',name:'Private Name Fixture',mbox:'mailto:private@example.test'});
+    const {actor,...activity}=statement;
+    assert.doesNotMatch(JSON.stringify(activity), /Private Name Fixture|private@example.test|synthetic-password/);
+    await events.viewedPost({id:43}, {id:17,title:'Public observation',name:'Other Person',email:'other@example.test'});
+    assert.equal(statement.actor.account.name,'43');
+    assert.doesNotMatch(JSON.stringify(statement), /Other Person|other@example.test|synthetic-password/);
   } finally { Object.assign(config.lrs, originalLrs); globalThis.fetch = originalFetch; xapi.sendStatement = originalSend; for(const key of keys){if(oldEnv[key]===undefined)delete process.env[key];else process.env[key]=oldEnv[key];} }
 });
