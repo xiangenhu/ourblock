@@ -1,9 +1,21 @@
 // Synthetic UI regression. No real account, gateway session, email or inference.
 import assert from 'node:assert/strict';
 import express from 'express';
+import https from 'node:https';
+import {execFileSync} from 'node:child_process';
+import {createHash,X509Certificate} from 'node:crypto';
+import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+// The canonical email modal must reject an HTTP origin. Trust only a per-test TLS pin.
+const tlsDir=mkdtempSync(join(tmpdir(),'studio-beta-tls-'));
+const keyPath=join(tlsDir,'key.pem'),certPath=join(tlsDir,'cert.pem');
+execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=127.0.0.1','-addext','subjectAltName=IP:127.0.0.1','-keyout',keyPath,'-out',certPath],{stdio:'ignore'});
+const cert=readFileSync(certPath),key=readFileSync(keyPath);
+const pin=createHash('sha256').update(new X509Certificate(cert).publicKey.export({format:'der',type:'spki'})).digest('base64');
 import {fileURLToPath,pathToFileURL} from 'node:url';
 const {chromium}=process.env.STUDIO_BROWSER_DRIVER?await import(pathToFileURL(process.env.STUDIO_BROWSER_DRIVER).href):await import('playwright-core');
-const browser=await chromium.launch({executablePath:process.env.STUDIO_CHROME||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox']});
+const browser=await chromium.launch({executablePath:process.env.STUDIO_CHROME||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--ignore-certificate-errors-spki-list='+pin]});
 const app=express();let signedIn=false,logouts=0;const starts=[];
 const user={id:100,email:'browser@example.test',name:'Browser Fixture',role:'resident',points:0,badges:[],isAdmin:false};
 app.use(express.json());
@@ -13,8 +25,8 @@ app.get(['/api/auth/studio/email','/api/auth/google/start'],(req,res)=>{starts.p
 app.post('/api/auth/logout',(_req,res)=>{signedIn=false;logouts++;res.json({ok:true});});
 app.use('/api',(_req,res)=>res.json({enabled:false,dict:{},posts:[],items:[],ok:true}));
 app.use(express.static(fileURLToPath(new URL('../public/',import.meta.url))));
-const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
-const origin='http://127.0.0.1:'+server.address().port;
+const server=https.createServer({key,cert},app).listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
+const origin='https://127.0.0.1:'+server.address().port;
 try{
  for(const [size,viewport]of [['desktop',{width:1280,height:800}],['tablet',{width:768,height:1024}],['mobile',{width:390,height:844}]]){
   const context=await browser.newContext({viewport,locale:'en-US'}),errors=[];
@@ -30,7 +42,7 @@ try{
   await email.waitFor();await page.getByRole('button',{name:'Continue with Google',exact:true}).waitFor();
   await page.getByText("Studio sign-in didn't complete. Please try again.",{exact:true}).waitFor();
   assert.equal(await page.locator('.auth-form,input[name="password"],.auth-switch').count(),0,'Studio owns email registration and recovery');
-  await email.click();await page.getByRole('heading',{name:'Verified synthetic sign-in handoff'}).waitFor();assert.equal(new URL(page.url()).pathname,'/api/auth/studio/email');
+  await email.click();await page.frameLocator('iframe[title="Sign in with email"]').getByRole('heading',{name:'Verified synthetic sign-in handoff'}).waitFor();assert.equal(new URL(page.url()).pathname,'/');assert.equal(await page.locator('input[type=password]').count(),0);
   await page.goto(origin+'/?lang=en#/login');await email.waitFor();
   await page.getByRole('button',{name:'Continue with Google',exact:true}).click();await page.getByRole('heading',{name:'Verified synthetic sign-in handoff'}).waitFor();
   const google=new URL(page.url());assert.equal(google.pathname,'/api/auth/google/start');assert.equal(google.searchParams.get('origin'),origin);
@@ -49,5 +61,6 @@ try{
   await context.close();
  }
  assert.deepEqual(starts,['/api/auth/studio/email','/api/auth/google/start','/api/auth/studio/email','/api/auth/google/start','/api/auth/studio/email','/api/auth/google/start']);
-}finally{await browser.close();await new Promise(r=>server.close(r));}
+}finally{await browser.close();await new Promise(r=>server.close(r));rmSync(tlsDir,{recursive:true,force:true});
 
+}

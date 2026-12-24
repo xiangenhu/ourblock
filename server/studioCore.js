@@ -1,3 +1,10 @@
+// Wire contract of the canonical Studio gateway. No raw upstream text or inferred quota.
+function studioCreditFault(status,code,remaining,guest){
+ const message=guest&&status===429&&code==='guest_token_limit'?'Your 200,000-token guest allowance is insufficient. Sign in to configure your own API key.':guest&&status===402&&code==='guest_credit_exhausted'?'Guest AI has run out of credit. Sign in to use your own AI connection.':!guest&&status===402&&code==='provider_credit_exhausted'?'This AI connection has insufficient credit. Choose another connection in Profile & AI or replenish your provider balance.':null;
+ if(!message)return null;
+ return Object.assign(Error(message),{status,statusCode:status,code,expose:true,retryable:false,noAutomaticRetry:true,...(code==='guest_token_limit'&&Number.isSafeInteger(remaining)&&remaining>=0&&remaining<=200000?{remaining}:{})});
+}
+function guestRefusal(state){return studioCreditFault(state.reason==='guest_token_limit'?429:402,state.reason,state.allowance?.remaining,true);}
 import {activatedCapacities} from './capacity-save-intent.mjs';
 import {preserveExtraCapacities} from './capacity-preservation.mjs';
 import { randomBytes, randomUUID, createHash, createCipheriv, createDecipheriv } from 'node:crypto';
@@ -27,6 +34,7 @@ async function proxy(path,{body,method=body?'POST':'GET',token,signal}={}) {
  const basic='Basic '+Buffer.from(config.sko.clientId+':'+config.sko.clientSecret).toString('base64');
  const r=await fetch(config.sko.origin+'/genai'+path,{method,redirect:'error',signal:signal||AbortSignal.timeout(30000),
   headers:{'Content-Type':'application/json','X-Client-Authorization':basic,Authorization:token?'Bearer '+token:basic},...(body?{body:JSON.stringify(body)}:{})});
+ if(!r.ok&&['/services/guest/execute','/v1/chat/completions','/v1/execute'].includes(path)){const data=await r.json().catch(()=>null),credit=studioCreditFault(r.status,data?.code,data?.remaining,path==='/services/guest/execute');if(credit)throw credit;}
  if(!r.ok)throw fault('The Studio service could not complete this request. Retry or reconnect if authorization has expired.',r.status,'AI_PROXY');
  return r.json().catch(()=>({}));
 }
@@ -182,7 +190,7 @@ async function personalCompletion({system,user,image,maxTokens,signal}) {
  const actor=aiContext.getStore();if(!actor)return null;
  if(image&&actor.kind==='guest'&&Buffer.byteLength(String(image.base64||''),'base64')>2*1024*1024)throw fault('Choose an image no larger than 2 MiB for central vision.',413,'AI_IMAGE_LIMIT');
  const messages=[{role:'system',content:system||''},{role:'user',content:image?[{type:'text',text:String(user||'')},{type:'image_url',image_url:{url:'data:'+image.mediaType+';base64,'+image.base64}}]:String(user||'')}];
- if(actor.kind==='guest'){const status=await guestStatus(actor.guestId,'text');if(image&&status.imageUnderstanding?.available!==true)throw fault('Guest photo understanding is unavailable until central image funding is configured. Sign in with a personal image-capable text model, or write a description manually.',409,'GUEST_VISION_UNAVAILABLE');if(status.available!==true)throw fault('Central guest text AI is unavailable or exhausted.',409,'GUEST_AI');const result=await proxy('/services/guest/execute',{signal,body:{guestId:guestId(actor.guestId),capability:'text',messages,maxTokens:Math.min(maxTokens||2000,status.maxTokens||2000),requestId:randomUUID()}});if(result.truncated||typeof result.content!=='string'||!result.content.trim())throw fault('Central guest AI returned no complete answer.',502);return {text:result.content,provider:'studio-guest',model:result.model,usage:result.usage||{}};}
+ if(actor.kind==='guest'){const status=await guestStatus(actor.guestId,'text');if(image&&status.imageUnderstanding?.available!==true)throw fault('Guest photo understanding is unavailable until central image funding is configured. Sign in with a personal image-capable text model, or write a description manually.',409,'GUEST_VISION_UNAVAILABLE');if(status.available!==true)throw guestRefusal(status)||fault('Central guest text AI is unavailable or exhausted.',409,'GUEST_AI');const result=await proxy('/services/guest/execute',{signal,body:{guestId:guestId(actor.guestId),capability:'text',messages,maxTokens:Math.min(maxTokens||2000,status.maxTokens||2000),requestId:randomUUID()}});if(result.truncated||typeof result.content!=='string'||!result.content.trim())throw fault('Central guest AI returned no complete answer.',502);return {text:result.content,provider:'studio-guest',model:result.model,usage:result.usage||{}};}
  await assertActor(actor);const doc=await grant(actor.id);if(!doc||(doc.modes?.text||doc.mode)==='app')return null;if(image&&Buffer.byteLength(String(image.base64||''),'base64')>2*1024*1024)throw fault('Choose an image no larger than 2 MiB for central vision.',413,'AI_IMAGE_LIMIT');
  if(!doc.sealed||doc.revoked)throw fault('Personal AI authorization is unavailable. Reconnect it or explicitly choose app-provided AI.',409,'AI_UNLINKED');
  const profile=await settings(actor.id);if(profile.selectionUnavailable||!profile.selectedProviderId)throw fault('Choose an authorized text model in Profile & AI.',409);const model=profile.providers.find(p=>p.id===profile.selectedProviderId);if(image&&model?.source==='hosted')throw fault('Choose a personal or local text model for photo understanding. Studio-funded image understanding is not yet priced.',409,'HOSTED_VISION_UNAVAILABLE');
