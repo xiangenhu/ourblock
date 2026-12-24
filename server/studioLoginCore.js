@@ -25,7 +25,7 @@ async function startStudioLogin(req,res,next,{automatic=false,method='google'}={
     const tx=await service.begin('login',nonce,nonce,{returnPath,automatic});
     // expected_email belongs to the separate AI consent renewal flow. Ordinary
     // Studio authentication must reuse the authoritative central session.
-    const data=await service.proxy('/services/oauth/start',{body:{...tx,...(automatic?{prompt:'none'}:req.query.prompt==='select_account'?{prompt:'select_account'}:{}),...(method==='email'?{login_method:'email'}:{})}});
+    const data=await service.proxy('/services/oauth/start',{body:{...tx,...(automatic?{prompt:'none'}:req.query.prompt==='select_account'?{prompt:'select_account'}:{}),...(method==='email'?{accepts_wechat_subject:true,login_method:'email'}:{})}});
     const url=new URL(data.url);if(url.origin!==config.sko.origin)throw Error('Unexpected sign-in destination');
     res.redirect(url.href);
   }catch(error){if(automatic)return res.redirect('/#/login?error=unavailable');next(error);}
