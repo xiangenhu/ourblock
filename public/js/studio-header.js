@@ -10,7 +10,7 @@ export async function bindHeader({doc=document,win=window,read,load=()=>import(c
     const unavailable=reason=>({available:false,reason});
     return {appId:'ourblock',appUrl:win.location.origin,t:p.t,pageKey:p.page,
       identity:{name:'Our Block',subtitle:p.t('Civic wellbeing'),logo:'/ourblock-mark.svg',home:'/#/',navigate:()=>p.home()},
-      navigation:p.navigation,
+      navigation: [...(p.navigation || []), publicStoryLink(p.language)],
       language:{value:p.language,options:p.languages,change:p.changeLanguage},
       theme:{value:p.theme,options:p.themes,change:p.changeTheme},
       help:win.contextualHelp?{open:context=>win.contextualHelp.open({studioContext:context})}:unavailable('Contextual Help is loading or unavailable.'),
@@ -34,4 +34,17 @@ export function restoreHeaderFocus(key='Profile & AI',doc=document){
   const root=doc.getElementById('studio-header-host')?.shadowRoot;
   const trigger=[...(root?.querySelectorAll('[data-studio-focus]')||[])].find(n=>n.dataset.studioFocus===key&&!n.disabled);
   (trigger||root?.querySelector('.studio-identity'))?.focus();
+}
+
+
+// The public story is a static document, outside the application router.
+function publicStoryLink(locale) {
+  const lang = String(locale || 'en').toLowerCase();
+  if (/^zh[-_](?:tw|hk|hant)/.test(lang)) {
+    return { id: 'usecases', label: '應用案例', href: '/usecases#zh-Hant' };
+  }
+  if (/^zh(?:$|[-_])/.test(lang)) {
+    return { id: 'usecases', label: '应用案例', href: '/usecases#zh' };
+  }
+  return { id: 'usecases', label: 'Use cases', href: '/usecases' };
 }
